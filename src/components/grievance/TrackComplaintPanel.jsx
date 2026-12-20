@@ -171,14 +171,14 @@ export default function TrackComplaintPanel() {
                       className={`p-3.5 rounded-xl border-2 flex items-center sm:flex-col sm:text-center gap-3 transition-all ${
                         completed
                           ? 'bg-emerald-50 border-ukEmerald text-emerald-950'
-                          : 'bg-slate-50 border-slate-200 text-slate-400'
+                          : 'bg-slate-50 border-slate-200 text-slate-600'
                       }`}
                     >
                       <div
                         className={`w-8 h-8 rounded-full flex items-center justify-center font-extrabold text-sm shrink-0 ${
                           completed
                             ? 'bg-ukEmerald text-white'
-                            : 'bg-slate-200 text-slate-500'
+                            : 'bg-slate-200 text-slate-700'
                         }`}
                       >
                         {completed ? <CheckCircle2 className="w-5 h-5" aria-hidden="true" /> : st.num}
@@ -208,7 +208,7 @@ export default function TrackComplaintPanel() {
                 onClick={() =>
                   setActiveModal({ type: 'survey', complaintId: activeComplaint.id })
                 }
-                className="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-lg bg-ukSaffron hover:bg-ukSaffronLight text-white text-xs font-bold shrink-0"
+                className="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-lg bg-ukSaffron hover:bg-ukSaffronDark text-white text-xs font-bold shrink-0"
               >
                 <Star className="w-4 h-4 fill-white" aria-hidden="true" />
                 <span>{t.grievance.rateService}</span>
@@ -217,7 +217,7 @@ export default function TrackComplaintPanel() {
           </div>
         );
       })() : (
-        <div className="bg-white rounded-xl border border-slate-200 p-8 text-center">
+        <div role="status" className="bg-white rounded-xl border border-slate-200 p-8 text-center">
           <p className="text-sm font-semibold text-slate-600">
             {t.grievanceExtra.notFoundPrefix} <strong className="text-ukNavy">{trackedId}</strong>.{' '}
             {t.grievanceExtra.notFoundSuffix}

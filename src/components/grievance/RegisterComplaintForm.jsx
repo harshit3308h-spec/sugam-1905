@@ -187,7 +187,7 @@ export default function RegisterComplaintForm() {
       </div>
 
       {formError && (
-        <div className="mb-4 p-3 rounded-lg bg-rose-50 border border-rose-300 text-rose-800 text-sm font-semibold">
+        <div role="alert" className="mb-4 p-3 rounded-lg bg-rose-50 border border-rose-300 text-rose-800 text-sm font-semibold">
           {formError}
         </div>
       )}
@@ -202,6 +202,7 @@ export default function RegisterComplaintForm() {
               </label>
               <select
                 id="district-select"
+                aria-required="true"
                 value={formData.district}
                 onChange={(e) => setFormData({ ...formData, district: e.target.value })}
                 className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm font-medium text-slate-900 focus:border-ukSaffron focus:outline-none"
@@ -220,6 +221,7 @@ export default function RegisterComplaintForm() {
               </label>
               <select
                 id="category-select"
+                aria-required="true"
                 value={formData.categoryId}
                 onChange={(e) => setFormData({ ...formData, categoryId: e.target.value })}
                 className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm font-medium text-slate-900 focus:border-ukSaffron focus:outline-none"
@@ -254,6 +256,8 @@ export default function RegisterComplaintForm() {
               <input
                 id="citizen-name"
                 type="text"
+                autoComplete="name"
+                aria-required="true"
                 value={formData.citizenName}
                 onChange={(e) => setFormData({ ...formData, citizenName: e.target.value })}
                 placeholder={t.grievanceExtra.namePlaceholder}
@@ -269,6 +273,8 @@ export default function RegisterComplaintForm() {
                 id="citizen-mobile"
                 type="tel"
                 inputMode="numeric"
+                autoComplete="tel"
+                aria-required="true"
                 value={formData.mobile}
                 onChange={(e) =>
                   setFormData({
@@ -297,6 +303,7 @@ export default function RegisterComplaintForm() {
               <input
                 id="citizen-email"
                 type="email"
+                autoComplete="email"
                 value={formData.email}
                 onChange={(e) => setFormData({ ...formData, email: e.target.value })}
                 placeholder={t.grievanceExtra.emailPlaceholder}
@@ -311,6 +318,8 @@ export default function RegisterComplaintForm() {
               <input
                 id="citizen-address"
                 type="text"
+                autoComplete="street-address"
+                aria-required="true"
                 value={formData.address}
                 onChange={(e) => setFormData({ ...formData, address: e.target.value })}
                 placeholder={t.grievanceExtra.addressPlaceholder}
@@ -330,6 +339,7 @@ export default function RegisterComplaintForm() {
               <input
                 id="complaint-subject"
                 type="text"
+                aria-required="true"
                 value={formData.subject}
                 onChange={(e) => setFormData({ ...formData, subject: e.target.value })}
                 placeholder={t.grievanceExtra.subjectPlaceholder}
@@ -344,6 +354,7 @@ export default function RegisterComplaintForm() {
               <textarea
                 id="complaint-desc"
                 rows={4}
+                aria-required="true"
                 value={formData.description}
                 onChange={(e) => setFormData({ ...formData, description: e.target.value })}
                 placeholder={t.grievanceExtra.descriptionPlaceholder}
@@ -414,7 +425,7 @@ export default function RegisterComplaintForm() {
           ) : (
             <button
               type="submit"
-              className="inline-flex items-center gap-2 px-6 py-2.5 rounded-xl bg-ukSaffron hover:bg-ukSaffronLight text-white text-sm font-bold shadow-md"
+              className="inline-flex items-center gap-2 px-6 py-2.5 rounded-xl bg-ukSaffron hover:bg-ukSaffronDark text-white text-sm font-bold shadow-md"
             >
               <ClipboardCheck className="w-4 h-4" aria-hidden="true" />
               <span>{t.grievance.submitBtn}</span>

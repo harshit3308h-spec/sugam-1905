@@ -1,4 +1,4 @@
-// Site footer: official address, clickable phone/email links, quick links, and survey button.
+// Site footer: official address, clickable contacts, GIGW 3.0 policies, and prototype ownership / last updated line.
 
 import React from 'react';
 import { MapPin, PhoneCall, Mail, Star, ShieldCheck } from 'lucide-react';
@@ -40,7 +40,7 @@ export default function Footer() {
             </p>
           </div>
 
-          {/* Column 2: Useful Links */}
+          {/* Column 2: Useful Links & GIGW Policies */}
           <div>
             <h4 className="text-sm font-extrabold text-white uppercase tracking-wider mb-3">
               {t.footer.usefulLinksTitle}
@@ -89,6 +89,15 @@ export default function Footer() {
                   className="hover:text-ukSaffronLight transition-colors text-left"
                 >
                   {t.footer.privacyLink}
+                </button>
+              </li>
+              <li>
+                <button
+                  type="button"
+                  onClick={() => setActiveModal({ type: 'info', page: 'policies' })}
+                  className="hover:text-ukSaffronLight transition-colors text-left"
+                >
+                  {t.footer.policiesLink}
                 </button>
               </li>
             </ul>
@@ -168,7 +177,7 @@ export default function Footer() {
             <button
               type="button"
               onClick={() => setActiveModal({ type: 'survey' })}
-              className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-ukSaffron hover:bg-ukSaffronLight text-white text-xs font-bold transition-colors"
+              className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-ukSaffron hover:bg-ukSaffronDark text-white text-xs font-bold transition-colors"
             >
               <Star className="w-4 h-4 fill-white" aria-hidden="true" />
               <span>{t.footer.surveyBtn}</span>
@@ -180,9 +189,41 @@ export default function Footer() {
           </div>
         </div>
 
-        {/* Bottom Copyright & PRAYAS 2026 Attribution */}
-        <div className="mt-8 pt-6 border-t border-slate-700/80 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-slate-400">
-          <p>{t.footer.copyright}</p>
+        {/* GIGW 3.0 Mandatory Accessibility & Help Bar */}
+        <div className="mt-8 pt-4 border-t border-slate-700/80 flex flex-wrap items-center justify-center gap-x-5 gap-y-2 text-xs text-slate-300">
+          <button
+            type="button"
+            onClick={() => setActiveModal({ type: 'info', page: 'accessibility' })}
+            className="hover:text-ukSaffronLight underline underline-offset-2 transition-colors"
+          >
+            {t.footer.accessibilityLink}
+          </button>
+          <button
+            type="button"
+            onClick={() => setActiveModal({ type: 'info', page: 'screenReader' })}
+            className="hover:text-ukSaffronLight underline underline-offset-2 transition-colors"
+          >
+            {t.footer.screenReaderLink}
+          </button>
+          <button
+            type="button"
+            onClick={() => setActiveModal({ type: 'info', page: 'help' })}
+            className="hover:text-ukSaffronLight underline underline-offset-2 transition-colors"
+          >
+            {t.footer.helpLink}
+          </button>
+          <button
+            type="button"
+            onClick={() => setActiveModal({ type: 'info', page: 'sitemap' })}
+            className="hover:text-ukSaffronLight underline underline-offset-2 transition-colors"
+          >
+            {t.footer.sitemapLink}
+          </button>
+        </div>
+
+        {/* Bottom Prototype Ownership, Last Updated Date & Team Attribution */}
+        <div className="mt-4 pt-4 border-t border-slate-700/60 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-slate-400">
+          <p className="text-center sm:text-left">{t.footer.copyright}</p>
           <p className="text-center sm:text-right">
             {t.footer.hackathonTeam} • <strong className="text-slate-200">{t.footer.teamMembers}</strong> {t.footer.institution}
           </p>

@@ -1,16 +1,19 @@
 // Circular emblem SVG for the Government of Uttarakhand header branding.
 
 import React from 'react';
+import { useApp } from '../../context/AppContext';
 
 export default function UttarakhandEmblem() {
+  const { t } = useApp();
+
   return (
     <svg
       viewBox="0 0 64 64"
       className="w-12 h-12 sm:w-14 sm:h-14 shrink-0"
       role="img"
-      aria-label="Government of Uttarakhand Official Emblem"
+      aria-label={t.common.emblemAlt}
     >
-      <circle cx="32" cy="32" r="30" fill="#0F2942" stroke="#E65100" strokeWidth="2.5" />
+      <circle cx="32" cy="32" r="30" fill="#0F2942" stroke="#BF360C" strokeWidth="2.5" />
       <circle cx="32" cy="32" r="24" fill="none" stroke="#F47920" strokeWidth="1" strokeDasharray="3 2" />
       {/* Himalayan Peaks */}
       <polygon points="12,42 24,22 33,36 42,20 52,42" fill="#FFFFFF" opacity="0.95" />

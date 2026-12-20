@@ -73,14 +73,14 @@ export default function Header() {
                 </span>
               </div>
               <p className="text-xs sm:text-sm font-medium text-slate-600">
-                {t.govTitle} <span className="text-slate-400">|</span> {t.govSubtitle}
+                {t.govTitle} <span className="text-slate-600" aria-hidden="true">|</span> {t.govSubtitle}
               </p>
             </div>
           </button>
 
           {/* Desktop Main Nav + 1905 Badge */}
           <div className="hidden lg:flex items-center gap-5">
-            <nav aria-label="Main navigation" className="flex items-center gap-4 text-xs font-bold text-ukNavy">
+            <nav aria-label={t.common.mainNav} className="flex items-center gap-4 text-xs font-bold text-ukNavy">
               <button
                 type="button"
                 onClick={() => handleNavClick('home')}
@@ -123,7 +123,7 @@ export default function Header() {
               href="tel:1905"
               className="flex items-center gap-2 bg-orange-50 border-2 border-ukSaffron text-ukSaffron hover:bg-ukSaffron hover:text-white px-3.5 py-1.5 rounded-lg transition-colors shadow-sm"
             >
-              <PhoneCall className="w-4 h-4 animate-pulse" aria-hidden="true" />
+              <PhoneCall className="w-4 h-4 animate-pulse motion-reduce:animate-none" aria-hidden="true" />
               <div className="leading-tight">
                 <span className="block text-[10px] uppercase font-bold tracking-wider">
                   {t.tollFree}
@@ -146,6 +146,8 @@ export default function Header() {
               type="button"
               onClick={() => setMobileMenuOpen((prev) => !prev)}
               aria-label={t.common.toggleMenu}
+              aria-expanded={mobileMenuOpen}
+              aria-controls="mobile-nav"
               className="p-2 rounded-md border border-slate-300 text-ukNavy hover:bg-slate-100"
             >
               {mobileMenuOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
@@ -156,7 +158,8 @@ export default function Header() {
         {/* Mobile Dropdown Nav */}
         {mobileMenuOpen && (
           <nav
-            aria-label="Mobile navigation"
+            id="mobile-nav"
+            aria-label={t.common.mobileNav}
             className="lg:hidden mt-3 pt-3 border-t border-slate-200 grid grid-cols-2 gap-2 text-xs font-bold text-ukNavy"
           >
             <button
@@ -237,7 +240,7 @@ export default function Header() {
             <button
               type="button"
               onClick={() => handleActionClick('apuniSarkar')}
-              className="inline-flex items-center gap-1.5 px-3 py-2 rounded bg-ukSaffron hover:bg-ukSaffronLight text-white transition-colors"
+              className="inline-flex items-center gap-1.5 px-3 py-2 rounded bg-ukSaffron hover:bg-ukSaffronDark text-white transition-colors"
             >
               <Landmark className="w-4 h-4" aria-hidden="true" />
               <span>{t.actionStrip.apuniSarkar}</span>

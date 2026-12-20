@@ -69,7 +69,7 @@ export default function CertificateModal({ initialTab = 'verify', onClose }) {
           ) : (
             <ShieldCheck className="w-5 h-5 text-emerald-400" aria-hidden="true" />
           )}
-          <h3 className="text-lg font-extrabold">
+          <h3 id="modal-title" className="text-lg font-extrabold">
             {isDownloadMode ? t.certificateModal.titleDownload : t.certificateModal.titleVerify}
           </h3>
         </div>
@@ -153,7 +153,7 @@ export default function CertificateModal({ initialTab = 'verify', onClose }) {
         </div>
 
         {certError && (
-          <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-sm font-semibold">
+          <div role="alert" className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-sm font-semibold">
             {certError}
           </div>
         )}
@@ -208,7 +208,7 @@ export default function CertificateModal({ initialTab = 'verify', onClose }) {
             </div>
 
             {downloadedId && (
-              <p className="text-xs font-bold text-ukEmerald bg-white px-3 py-2 rounded-lg border border-emerald-200">
+              <p role="status" className="text-xs font-bold text-ukEmerald bg-white px-3 py-2 rounded-lg border border-emerald-200">
                 {t.certificateModal.downloadSuccessPrefix} {downloadedId}.txt{' '}
                 {t.certificateModal.downloadSuccessSuffix}
               </p>
@@ -218,7 +218,7 @@ export default function CertificateModal({ initialTab = 'verify', onClose }) {
               <button
                 type="button"
                 onClick={() => handleDownloadCert(verifiedCert)}
-                className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-ukSaffron hover:bg-ukSaffronLight text-white text-sm font-bold shadow-sm"
+                className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-ukSaffron hover:bg-ukSaffronDark text-white text-sm font-bold shadow-sm"
               >
                 <Download className="w-4 h-4" aria-hidden="true" />
                 <span>{t.certificateModal.downloadBtn}</span>

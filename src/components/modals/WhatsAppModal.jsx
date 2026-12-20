@@ -13,7 +13,7 @@ export default function WhatsAppModal({ onClose }) {
       <div className="bg-ukEmerald text-white px-6 py-4 flex items-center justify-between rounded-t-2xl">
         <div className="flex items-center gap-2">
           <MessageCircle className="w-5 h-5" aria-hidden="true" />
-          <h3 className="text-lg font-extrabold">{t.whatsappModal.title}</h3>
+          <h3 id="modal-title" className="text-lg font-extrabold">{t.whatsappModal.title}</h3>
         </div>
         <button
           type="button"

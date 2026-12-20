@@ -25,7 +25,7 @@ export default function SurveyModal({ complaintId, onClose }) {
   return (
     <div>
       <div className="bg-ukNavy text-white px-6 py-4 flex items-center justify-between rounded-t-2xl">
-        <h3 className="text-lg font-extrabold">{t.surveyModal.title}</h3>
+        <h3 id="modal-title" className="text-lg font-extrabold">{t.surveyModal.title}</h3>
         <button
           type="button"
           onClick={onClose}
@@ -69,7 +69,7 @@ export default function SurveyModal({ complaintId, onClose }) {
                 >
                   <Star
                     className={`w-9 h-9 ${
-                      num <= rating ? 'text-amber-400 fill-amber-400' : 'text-slate-300'
+                      num <= rating ? 'text-amber-700 fill-amber-700' : 'text-slate-500'
                     }`}
                     aria-hidden="true"
                   />
@@ -91,7 +91,7 @@ export default function SurveyModal({ complaintId, onClose }) {
             </div>
             <button
               type="submit"
-              className="w-full py-3 rounded-xl bg-ukSaffron hover:bg-ukSaffronLight text-white font-bold text-sm"
+              className="w-full py-3 rounded-xl bg-ukSaffron hover:bg-ukSaffronDark text-white font-bold text-sm"
             >
               {t.surveyModal.submitPrefix ? `${t.surveyModal.submitPrefix} ` : ''}
               {rating}

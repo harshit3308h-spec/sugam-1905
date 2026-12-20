@@ -10,7 +10,7 @@ export default function ManualModal({ activeTab = 'manual', onClose }) {
   return (
     <div>
       <div className="bg-ukNavy text-white px-6 py-4 flex items-center justify-between rounded-t-2xl">
-        <h3 className="text-lg font-extrabold">{t.manualModal.title}</h3>
+        <h3 id="modal-title" className="text-lg font-extrabold">{t.manualModal.title}</h3>
         <button
           type="button"
           onClick={onClose}
@@ -83,6 +83,7 @@ export default function ManualModal({ activeTab = 'manual', onClose }) {
               >
                 <span>{t.manualModal.openCpgramsBtn}</span>
                 <ExternalLink className="w-3.5 h-3.5 text-ukSaffronLight" aria-hidden="true" />
+                <span className="sr-only"> ({t.common.opensInNewTab})</span>
               </a>
               <button
                 type="button"
@@ -91,7 +92,7 @@ export default function ManualModal({ activeTab = 'manual', onClose }) {
                   setGrievanceTab('register');
                   scrollToSection('grievance-section');
                 }}
-                className="px-4 py-2 rounded-xl bg-ukSaffron text-white text-xs font-bold hover:bg-ukSaffronLight transition-all"
+                className="px-4 py-2 rounded-xl bg-ukSaffron text-white text-xs font-bold hover:bg-ukSaffronDark transition-all"
               >
                 {t.manualModal.fileStateBtn}
               </button>

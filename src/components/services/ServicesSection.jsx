@@ -77,47 +77,79 @@ export default function ServicesSection() {
           </div>
         </div>
 
-        {/* Pillar Filter Tabs */}
-        <div className="flex flex-wrap gap-2 mb-8" role="tablist" aria-label="Citizen-Intent Pillars">
-          <button
-            type="button"
-            role="tab"
-            aria-selected={activePillar === 'all'}
-            onClick={() => setActivePillar('all')}
-            className={`inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold border transition-all ${
-              activePillar === 'all'
-                ? 'bg-ukNavy text-white border-ukNavy shadow-md'
-                : 'bg-white text-slate-700 border-slate-300 hover:border-ukSaffron hover:text-ukSaffron'
-            }`}
-          >
-            <Layers className="w-4 h-4" aria-hidden="true" />
-            <span>{t.pillars.all} ({SERVICES.length})</span>
-          </button>
+        {/* Pillar Filter Tabs (supports ArrowLeft / ArrowRight / Home / End) */}
+        {(() => {
+          const tabIds = ['all', ...PILLARS.map((p) => p.id)];
+          const handleTabKeyDown = (e, currentIndex) => {
+            let nextIndex = null;
+            if (e.key === 'ArrowRight') nextIndex = (currentIndex + 1) % tabIds.length;
+            else if (e.key === 'ArrowLeft') nextIndex = (currentIndex - 1 + tabIds.length) % tabIds.length;
+            else if (e.key === 'Home') nextIndex = 0;
+            else if (e.key === 'End') nextIndex = tabIds.length - 1;
+            if (nextIndex !== null) {
+              e.preventDefault();
+              const nextId = tabIds[nextIndex];
+              setActivePillar(nextId);
+              document.getElementById(`pillar-tab-${nextId}`)?.focus();
+            }
+          };
 
-          {PILLARS.map((pillar) => {
-            const Icon = ICON_MAP[pillar.icon];
-            const isSelected = activePillar === pillar.id;
-            return (
+          return (
+            <div className="flex flex-wrap gap-2 mb-8" role="tablist" aria-label={t.common.pillarsTablist}>
               <button
-                key={pillar.id}
+                id="pillar-tab-all"
                 type="button"
                 role="tab"
-                aria-selected={isSelected}
-                onClick={() => setActivePillar(pillar.id)}
+                aria-selected={activePillar === 'all'}
+                aria-controls="services-tabpanel"
+                tabIndex={activePillar === 'all' ? 0 : -1}
+                onClick={() => setActivePillar('all')}
+                onKeyDown={(e) => handleTabKeyDown(e, 0)}
                 className={`inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold border transition-all ${
-                  isSelected
-                    ? 'bg-ukSaffron text-white border-ukSaffron shadow-md'
+                  activePillar === 'all'
+                    ? 'bg-ukNavy text-white border-ukNavy shadow-md'
                     : 'bg-white text-slate-700 border-slate-300 hover:border-ukSaffron hover:text-ukSaffron'
                 }`}
               >
-                <Icon className="w-4 h-4" aria-hidden="true" />
-                <span>{t.pillars[pillar.key]}</span>
+                <Layers className="w-4 h-4" aria-hidden="true" />
+                <span>{t.pillars.all} ({SERVICES.length})</span>
               </button>
-            );
-          })}
-        </div>
+
+              {PILLARS.map((pillar, idx) => {
+                const Icon = ICON_MAP[pillar.icon];
+                const isSelected = activePillar === pillar.id;
+                return (
+                  <button
+                    key={pillar.id}
+                    id={`pillar-tab-${pillar.id}`}
+                    type="button"
+                    role="tab"
+                    aria-selected={isSelected}
+                    aria-controls="services-tabpanel"
+                    tabIndex={isSelected ? 0 : -1}
+                    onClick={() => setActivePillar(pillar.id)}
+                    onKeyDown={(e) => handleTabKeyDown(e, idx + 1)}
+                    className={`inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold border transition-all ${
+                      isSelected
+                        ? 'bg-ukSaffron text-white border-ukSaffron shadow-md'
+                        : 'bg-white text-slate-700 border-slate-300 hover:border-ukSaffron hover:text-ukSaffron'
+                    }`}
+                  >
+                    <Icon className="w-4 h-4" aria-hidden="true" />
+                    <span>{t.pillars[pillar.key]}</span>
+                  </button>
+                );
+              })}
+            </div>
+          );
+        })()}
 
         {/* Service Cards Grid */}
+        <div
+          id="services-tabpanel"
+          role="tabpanel"
+          aria-labelledby={`pillar-tab-${activePillar}`}
+        >
         {filteredServices.length === 0 ? (
           <div className="bg-white rounded-2xl border border-slate-200 p-10 text-center">
             <p className="text-slate-600 font-semibold">{t.pillars.noResults}</p>
@@ -127,7 +159,7 @@ export default function ServicesSection() {
                 setSearchQuery('');
                 setActivePillar('all');
               }}
-              className="mt-4 px-4 py-2 rounded-lg bg-ukSaffron text-white text-sm font-bold hover:bg-ukSaffronLight"
+              className="mt-4 px-4 py-2 rounded-lg bg-ukSaffron text-white text-sm font-bold hover:bg-ukSaffronDark"
             >
               {t.pillars.clearSearch}
             </button>
@@ -190,6 +222,7 @@ export default function ServicesSection() {
             })}
           </div>
         )}
+        </div>
       </div>
     </section>
   );

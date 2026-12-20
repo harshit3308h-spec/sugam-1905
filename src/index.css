@@ -11,6 +11,21 @@ html {
   outline-offset: 2px;
 }
 
+/* Honor OS reduced-motion preference (WCAG 2.3.3 / smooth-scroll & pulsing icons) */
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
 /* ============================================================
    GIGW High Contrast Mode Overrides (black bg / white & yellow text)
    ============================================================ */
@@ -52,13 +67,19 @@ html.high-contrast .bg-sky-50 {
   border-color: #ffd600 !important;
 }
 
-/* Form fields */
+/* Form fields & readable placeholders in High Contrast */
 html.high-contrast input,
 html.high-contrast select,
 html.high-contrast textarea {
   background-color: #111111 !important;
   color: #ffffff !important;
   border-color: #ffd600 !important;
+}
+
+html.high-contrast input::placeholder,
+html.high-contrast textarea::placeholder {
+  color: #d1d5db !important;
+  opacity: 1 !important;
 }
 
 /* General text & links */
@@ -81,7 +102,7 @@ html.high-contrast button {
 }
 
 /* Filled action buttons, CTA links, and badges: yellow background with BLACK text & icons */
-html.high-contrast :is(a, button, span):is(.bg-ukSaffron, .bg-ukNavy, .bg-ukEmerald, .bg-yellow-400) {
+html.high-contrast :is(a, button, span):is(.bg-ukSaffron, .bg-ukSaffronDark, .bg-ukNavy, .bg-ukEmerald, .bg-yellow-400) {
   background-color: #ffd600 !important;
   color: #000000 !important;
   border-color: #ffd600 !important;
@@ -89,7 +110,7 @@ html.high-contrast :is(a, button, span):is(.bg-ukSaffron, .bg-ukNavy, .bg-ukEmer
 }
 
 /* Higher specificity so inner <span> and <svg> stay black instead of turning white */
-html.high-contrast :is(a, button):is(.bg-ukSaffron, .bg-ukNavy, .bg-ukEmerald, .bg-yellow-400) span,
-html.high-contrast :is(a, button):is(.bg-ukSaffron, .bg-ukNavy, .bg-ukEmerald, .bg-yellow-400) svg {
+html.high-contrast :is(a, button):is(.bg-ukSaffron, .bg-ukSaffronDark, .bg-ukNavy, .bg-ukEmerald, .bg-yellow-400) span,
+html.high-contrast :is(a, button):is(.bg-ukSaffron, .bg-ukSaffronDark, .bg-ukNavy, .bg-ukEmerald, .bg-yellow-400) svg {
   color: #000000 !important;
 }

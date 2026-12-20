@@ -1,14 +1,17 @@
 // Stylized QR graphic for the WhatsApp 1905 Citizen Bot (shared by Hero and WhatsAppModal).
 
 import React from 'react';
+import { useApp } from '../../context/AppContext';
 
 export default function WhatsAppQR({ size = 'w-20 h-20' }) {
+  const { t } = useApp();
+
   return (
     <svg
       viewBox="0 0 100 100"
       className={`${size} bg-white p-1.5 rounded-lg border border-slate-300 shrink-0`}
       role="img"
-      aria-label="WhatsApp 1905 QR Code"
+      aria-label={t.common.whatsappQrAlt}
     >
       <rect width="100" height="100" fill="#FFFFFF" />
       {/* Top-left finder */}

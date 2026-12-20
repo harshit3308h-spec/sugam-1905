@@ -26,7 +26,7 @@ export default function LoginModal({ onClose }) {
   return (
     <div>
       <div className="bg-ukNavy text-white px-6 py-4 flex items-center justify-between rounded-t-2xl">
-        <h3 className="text-lg font-extrabold">{t.loginModal.title}</h3>
+        <h3 id="modal-title" className="text-lg font-extrabold">{t.loginModal.title}</h3>
         <button
           type="button"
           onClick={onClose}
@@ -99,7 +99,7 @@ export default function LoginModal({ onClose }) {
 
         <button
           type="submit"
-          className="w-full py-3 rounded-xl bg-ukSaffron hover:bg-ukSaffronLight text-white font-bold text-sm shadow-md"
+          className="w-full py-3 rounded-xl bg-ukSaffron hover:bg-ukSaffronDark text-white font-bold text-sm shadow-md"
         >
           {t.loginModal.submitBtn}
         </button>

@@ -17,7 +17,7 @@ export default function ServiceDetailModal({ service, onClose }) {
           <span className="text-xs font-bold uppercase tracking-wider text-ukSaffronLight">
             {localized.department}
           </span>
-          <h3 className="text-xl font-extrabold mt-0.5">{localized.primaryName}</h3>
+          <h3 id="modal-title" className="text-xl font-extrabold mt-0.5">{localized.primaryName}</h3>
           <p className="text-xs text-slate-300">{localized.secondaryName}</p>
         </div>
         <button
@@ -83,6 +83,7 @@ export default function ServiceDetailModal({ service, onClose }) {
             >
               <span className="break-all">{service.portalUrl}</span>
               <ExternalLink className="w-3.5 h-3.5 text-ukSaffron shrink-0" aria-hidden="true" />
+              <span className="sr-only"> ({t.common.opensInNewTab})</span>
             </a>
           </span>
         </div>
@@ -97,6 +98,7 @@ export default function ServiceDetailModal({ service, onClose }) {
           >
             <span>{t.serviceModal.visitPortal}</span>
             <ExternalLink className="w-4 h-4 text-ukSaffronLight" aria-hidden="true" />
+            <span className="sr-only"> ({t.common.opensInNewTab})</span>
           </a>
 
           <div className="flex flex-wrap items-center gap-3">
@@ -117,7 +119,7 @@ export default function ServiceDetailModal({ service, onClose }) {
                 setGrievanceTab('register');
                 scrollToSection('grievance-section');
               }}
-              className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-xl bg-ukSaffron hover:bg-ukSaffronLight text-white text-sm font-bold transition-colors"
+              className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-xl bg-ukSaffron hover:bg-ukSaffronDark text-white text-sm font-bold transition-colors"
             >
               <span>{t.serviceModal.fileGrievance}</span>
             </button>

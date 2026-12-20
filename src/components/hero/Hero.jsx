@@ -105,7 +105,7 @@ export default function Hero() {
                 onSubmit={handleSearchSubmit}
                 className="flex items-stretch shadow-md rounded-xl overflow-hidden border-2 border-ukNavy/20 focus-within:border-ukSaffron bg-white"
               >
-                <div className="flex items-center pl-4 text-slate-400">
+                <div className="flex items-center pl-4 text-slate-600">
                   <Search className="w-5 h-5" aria-hidden="true" />
                 </div>
                 <label htmlFor="hero-service-search" className="sr-only">
@@ -122,7 +122,7 @@ export default function Hero() {
                     setIsDropdownOpen(true);
                   }}
                   placeholder={t.hero.searchPlaceholder}
-                  className="w-full px-3 py-3.5 text-sm sm:text-base text-slate-900 placeholder:text-slate-400 focus:outline-none bg-white"
+                  className="w-full px-3 py-3.5 text-sm sm:text-base text-slate-900 placeholder:text-slate-600 focus:outline-none bg-white"
                 />
                 {searchQuery && (
                   <button
@@ -132,21 +132,24 @@ export default function Hero() {
                       setIsDropdownOpen(false);
                     }}
                     aria-label={t.common.clearSearch}
-                    className="px-2 text-slate-400 hover:text-slate-700"
+                    className="px-2 text-slate-600 hover:text-slate-900"
                   >
                     <X className="w-4 h-4" />
                   </button>
                 )}
                 <button
                   type="submit"
-                  className="bg-ukSaffron hover:bg-ukSaffronLight text-white font-bold px-5 sm:px-6 text-sm transition-colors shrink-0"
+                  className="bg-ukSaffron hover:bg-ukSaffronDark text-white font-bold px-5 sm:px-6 text-sm transition-colors shrink-0"
                 >
                   {t.hero.searchButton}
                 </button>
               </form>
 
               {isDropdownOpen && trimmedQuery !== '' && (
-                <div className="absolute left-0 right-0 mt-1.5 bg-white border border-slate-200 rounded-xl shadow-xl z-30 max-h-72 overflow-y-auto divide-y divide-slate-100">
+                <div
+                  aria-live="polite"
+                  className="absolute left-0 right-0 mt-1.5 bg-white border border-slate-200 rounded-xl shadow-xl z-30 max-h-72 overflow-y-auto divide-y divide-slate-100"
+                >
                   {matchingServices.length > 0 ? (
                     matchingServices.map((svc) => {
                       const localized = getLocalizedService(svc, isDevanagari);
@@ -183,6 +186,7 @@ export default function Hero() {
                               >
                                 <span>{t.common.officialSite}</span>
                                 <ExternalLink className="w-3 h-3 text-ukSaffron" aria-hidden="true" />
+                                <span className="sr-only"> ({t.common.opensInNewTab})</span>
                               </a>
                             )}
                             <button
@@ -211,7 +215,7 @@ export default function Hero() {
                   setGrievanceTab('register');
                   scrollToSection('grievance-section');
                 }}
-                className="flex flex-col items-center justify-center gap-1.5 p-3 rounded-xl bg-ukSaffron hover:bg-ukSaffronLight text-white font-bold text-xs text-center shadow-sm transition-all"
+                className="flex flex-col items-center justify-center gap-1.5 p-3 rounded-xl bg-ukSaffron hover:bg-ukSaffronDark text-white font-bold text-xs text-center shadow-sm transition-all"
               >
                 <FilePlus2 className="w-5 h-5" aria-hidden="true" />
                 <span>{t.hero.quickRegister}</span>

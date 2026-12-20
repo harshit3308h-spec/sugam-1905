@@ -30,7 +30,7 @@ export default function AccessibilityBar() {
           >
             {t.skipToContent}
           </a>
-          <span className="hidden sm:inline text-slate-500">|</span>
+          <span className="hidden sm:inline text-slate-400" aria-hidden="true">|</span>
           <span className="hidden sm:inline text-slate-300">
             {t.common.gigwBadge}
           </span>
@@ -62,7 +62,7 @@ export default function AccessibilityBar() {
             <button
               type="button"
               onClick={() => setFontScale('small')}
-              aria-label="Decrease font size"
+              aria-label={t.common.decreaseFont}
               className={`px-2 py-1 text-xs font-semibold transition-colors ${
                 fontScale === 'small' ? 'bg-ukSaffron text-white' : 'hover:bg-slate-700 text-slate-200'
               }`}
@@ -72,7 +72,7 @@ export default function AccessibilityBar() {
             <button
               type="button"
               onClick={() => setFontScale('normal')}
-              aria-label="Reset font size"
+              aria-label={t.common.resetFont}
               className={`px-2 py-1 text-xs font-semibold border-x border-slate-600 transition-colors ${
                 fontScale === 'normal' ? 'bg-ukSaffron text-white' : 'hover:bg-slate-700 text-slate-200'
               }`}
@@ -82,7 +82,7 @@ export default function AccessibilityBar() {
             <button
               type="button"
               onClick={() => setFontScale('large')}
-              aria-label="Increase font size"
+              aria-label={t.common.increaseFont}
               className={`px-2 py-1 text-xs font-semibold transition-colors ${
                 fontScale === 'large' ? 'bg-ukSaffron text-white' : 'hover:bg-slate-700 text-slate-200'
               }`}
@@ -132,7 +132,7 @@ export default function AccessibilityBar() {
             <button
               type="button"
               onClick={() => setActiveModal({ type: 'login' })}
-              className="inline-flex items-center gap-1.5 bg-ukSaffron hover:bg-ukSaffronLight text-white font-bold px-3 py-1 rounded transition-colors"
+              className="inline-flex items-center gap-1.5 bg-ukSaffron hover:bg-ukSaffronDark text-white font-bold px-3 py-1 rounded transition-colors"
             >
               <LogIn className="w-3.5 h-3.5" aria-hidden="true" />
               <span>{t.login}</span>
