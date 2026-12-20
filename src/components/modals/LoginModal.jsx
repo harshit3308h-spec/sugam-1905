@@ -5,15 +5,18 @@ import { X, User, Briefcase } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 
 export default function LoginModal({ onClose }) {
-  const { setUser } = useApp();
+  const { t, isDevanagari, setUser } = useApp();
   const [loginRole, setLoginRole] = useState('citizen');
   const [loginName, setLoginName] = useState('');
   const [loginIdentifier, setLoginIdentifier] = useState('');
 
+  const defaultOfficerName = isDevanagari ? 'एसडीएम उत्तरकाशी' : 'SDM Uttarkashi';
+  const defaultCitizenName = isDevanagari ? 'हर्षित राज' : 'Harshit Raj';
+
   const handleSubmit = (e) => {
     e.preventDefault();
     const displayName =
-      loginName.trim() || (loginRole === 'officer' ? 'SDM Uttarkashi' : 'Harshit Raj');
+      loginName.trim() || (loginRole === 'officer' ? defaultOfficerName : defaultCitizenName);
     const identifier =
       loginIdentifier.trim() || (loginRole === 'officer' ? 'UK-OFF-1905' : '9876543210');
     setUser({ role: loginRole, name: displayName, identifier });
@@ -23,11 +26,11 @@ export default function LoginModal({ onClose }) {
   return (
     <div>
       <div className="bg-ukNavy text-white px-6 py-4 flex items-center justify-between rounded-t-2xl">
-        <h3 className="text-lg font-extrabold">SUGAM 1905 — Unified Portal Login</h3>
+        <h3 className="text-lg font-extrabold">{t.loginModal.title}</h3>
         <button
           type="button"
           onClick={onClose}
-          aria-label="Close modal"
+          aria-label={t.common.closeModal}
           className="p-1.5 rounded-lg hover:bg-white/10"
         >
           <X className="w-5 h-5" aria-hidden="true" />
@@ -46,7 +49,7 @@ export default function LoginModal({ onClose }) {
             }`}
           >
             <User className="w-4 h-4" aria-hidden="true" />
-            <span>Citizen Login</span>
+            <span>{t.loginModal.citizenTab}</span>
           </button>
           <button
             type="button"
@@ -58,27 +61,27 @@ export default function LoginModal({ onClose }) {
             }`}
           >
             <Briefcase className="w-4 h-4" aria-hidden="true" />
-            <span>Officer / L1–L4 Login</span>
+            <span>{t.loginModal.officerTab}</span>
           </button>
         </div>
 
         <div>
           <label htmlFor="login-name" className="block text-sm font-bold text-ukNavy mb-1">
-            Display Name (Demo)
+            {t.loginModal.nameLabel}
           </label>
           <input
             id="login-name"
             type="text"
             value={loginName}
             onChange={(e) => setLoginName(e.target.value)}
-            placeholder={loginRole === 'officer' ? 'SDM Uttarkashi' : 'Harshit Raj'}
+            placeholder={loginRole === 'officer' ? defaultOfficerName : defaultCitizenName}
             className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:border-ukSaffron focus:outline-none"
           />
         </div>
 
         <div>
           <label htmlFor="login-identifier" className="block text-sm font-bold text-ukNavy mb-1">
-            {loginRole === 'officer' ? 'Officer Nodal ID' : 'Registered Mobile Number'}
+            {loginRole === 'officer' ? t.loginModal.officerIdLabel : t.loginModal.mobileLabel}
           </label>
           <input
             id="login-identifier"
@@ -91,14 +94,14 @@ export default function LoginModal({ onClose }) {
         </div>
 
         <div className="bg-slate-50 p-3 rounded-xl border border-slate-200 text-xs text-slate-600">
-          Demo Mode: Leave fields blank or enter any name to test instant Citizen / Officer session state.
+          {t.loginModal.demoNote}
         </div>
 
         <button
           type="submit"
           className="w-full py-3 rounded-xl bg-ukSaffron hover:bg-ukSaffronLight text-white font-bold text-sm shadow-md"
         >
-          Sign In to SUGAM 1905
+          {t.loginModal.submitBtn}
         </button>
       </form>
     </div>

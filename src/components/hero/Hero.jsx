@@ -15,13 +15,14 @@ import {
   ExternalLink,
 } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
-import { SERVICES } from '../../data/services';
+import { SERVICES, getLocalizedService } from '../../data/services';
 import cmPhoto from '../../assets/cm-dhami.jpg';
 import WhatsAppQR from '../common/WhatsAppQR';
 
 export default function Hero() {
   const {
     t,
+    isDevanagari,
     searchQuery,
     setSearchQuery,
     setActivePillar,
@@ -60,7 +61,9 @@ export default function Hero() {
         s.name.toLowerCase().includes(trimmedQuery) ||
         s.hindiName.toLowerCase().includes(trimmedQuery) ||
         s.shortDesc.toLowerCase().includes(trimmedQuery) ||
-        s.department.toLowerCase().includes(trimmedQuery)
+        s.department.toLowerCase().includes(trimmedQuery) ||
+        (s.hi?.shortDesc || '').toLowerCase().includes(trimmedQuery) ||
+        (s.hi?.department || '').toLowerCase().includes(trimmedQuery)
       ))
     : [];
 
@@ -128,7 +131,7 @@ export default function Hero() {
                       setSearchQuery('');
                       setIsDropdownOpen(false);
                     }}
-                    aria-label="Clear search"
+                    aria-label={t.common.clearSearch}
                     className="px-2 text-slate-400 hover:text-slate-700"
                   >
                     <X className="w-4 h-4" />
@@ -145,47 +148,54 @@ export default function Hero() {
               {isDropdownOpen && trimmedQuery !== '' && (
                 <div className="absolute left-0 right-0 mt-1.5 bg-white border border-slate-200 rounded-xl shadow-xl z-30 max-h-72 overflow-y-auto divide-y divide-slate-100">
                   {matchingServices.length > 0 ? (
-                    matchingServices.map((svc) => (
-                      <div
-                        key={svc.id}
-                        className="px-4 py-2.5 hover:bg-orange-50 flex items-center justify-between gap-3 transition-colors group"
-                      >
-                        <button
-                          type="button"
-                          onClick={() => openServiceModal(svc)}
-                          className="flex-1 text-left min-w-0"
+                    matchingServices.map((svc) => {
+                      const localized = getLocalizedService(svc, isDevanagari);
+                      return (
+                        <div
+                          key={svc.id}
+                          className="px-4 py-2.5 hover:bg-orange-50 flex items-center justify-between gap-3 transition-colors group"
                         >
-                          <p className="text-sm font-bold text-ukNavy group-hover:text-ukSaffron transition-colors truncate">
-                            {svc.name}
-                          </p>
-                          <p className="text-xs text-slate-500 truncate">
-                            {svc.hindiName} • {svc.department}
-                          </p>
-                        </button>
-                        <div className="flex items-center gap-2 shrink-0">
-                          {svc.portalUrl && (
-                            <a
-                              href={svc.portalUrl}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              onClick={() => setIsDropdownOpen(false)}
-                              title={`Open ${svc.name} official portal`}
-                              className="text-[11px] font-semibold text-ukNavy hover:text-ukSaffron bg-slate-100 hover:bg-orange-100 border border-slate-200 hover:border-orange-300 px-2 py-1 rounded-md transition-all inline-flex items-center gap-1"
-                            >
-                              <span>Official Site</span>
-                              <ExternalLink className="w-3 h-3 text-ukSaffron" aria-hidden="true" />
-                            </a>
-                          )}
                           <button
                             type="button"
                             onClick={() => openServiceModal(svc)}
-                            className="text-xs font-semibold text-ukSaffron hover:underline"
+                            className="flex-1 text-left min-w-0"
                           >
-                            View →
+                            <p className="text-sm font-bold text-ukNavy group-hover:text-ukSaffron transition-colors truncate">
+                              {localized.primaryName}
+                            </p>
+                            <p className="text-xs text-slate-500 truncate">
+                              {localized.secondaryName} • {localized.department}
+                            </p>
                           </button>
+                          <div className="flex items-center gap-2 shrink-0">
+                            {svc.portalUrl && (
+                              <a
+                                href={svc.portalUrl}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                onClick={() => setIsDropdownOpen(false)}
+                                title={
+                                  isDevanagari
+                                    ? `${localized.primaryName} ${t.serviceModal.openOfficialSiteTitle}`
+                                    : `Open ${localized.primaryName} ${t.serviceModal.openOfficialSiteTitle}`
+                                }
+                                className="text-[11px] font-semibold text-ukNavy hover:text-ukSaffron bg-slate-100 hover:bg-orange-100 border border-slate-200 hover:border-orange-300 px-2 py-1 rounded-md transition-all inline-flex items-center gap-1"
+                              >
+                                <span>{t.common.officialSite}</span>
+                                <ExternalLink className="w-3 h-3 text-ukSaffron" aria-hidden="true" />
+                              </a>
+                            )}
+                            <button
+                              type="button"
+                              onClick={() => openServiceModal(svc)}
+                              className="text-xs font-semibold text-ukSaffron hover:underline"
+                            >
+                              {t.common.viewArrow}
+                            </button>
+                          </div>
                         </div>
-                      </div>
-                    ))
+                      );
+                    })
                   ) : (
                     <div className="px-4 py-3 text-xs text-slate-500">{t.pillars.noResults}</div>
                   )}
@@ -261,7 +271,7 @@ export default function Hero() {
               />
               <div>
                 <span className="inline-block text-[11px] font-bold uppercase tracking-wider text-ukSaffron bg-orange-50 px-2.5 py-0.5 rounded-full border border-orange-200 mb-1.5">
-                  उत्तराखंड शासन
+                  {t.common.govBadge}
                 </span>
                 <h2 className="text-lg sm:text-xl font-extrabold text-ukNavy leading-snug">
                   {t.hero.cmName}
@@ -280,7 +290,7 @@ export default function Hero() {
               <div className="flex-1 min-w-0">
                 <div className="inline-flex items-center gap-1.5 text-xs font-extrabold text-ukEmerald uppercase tracking-wide mb-1">
                   <MessageCircle className="w-4 h-4 fill-emerald-600 text-white" aria-hidden="true" />
-                  <span>WhatsApp Citizen Bot</span>
+                  <span>{t.common.whatsappBotLabel}</span>
                 </div>
                 <p className="text-sm font-bold text-ukNavy group-hover:text-ukEmerald transition-colors leading-snug">
                   {t.hero.whatsappTitle}

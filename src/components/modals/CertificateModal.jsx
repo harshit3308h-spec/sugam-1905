@@ -2,16 +2,18 @@
 
 import React, { useState } from 'react';
 import { X, ShieldCheck, CheckCircle2, Download } from 'lucide-react';
+import { useApp } from '../../context/AppContext';
 import { SAMPLE_CERTIFICATES } from '../../data/certificates';
 
 const DEFAULT_CERT_ID = 'UK-CERT-2026-7741';
 
 export default function CertificateModal({ initialTab = 'verify', onClose }) {
+  const { t, isDevanagari } = useApp();
   const [activeTab, setActiveTab] = useState(initialTab === 'download' ? 'download' : 'verify');
   const [certInput, setCertInput] = useState(DEFAULT_CERT_ID);
   const [verifiedCert, setVerifiedCert] = useState(SAMPLE_CERTIFICATES[DEFAULT_CERT_ID]);
   const [certError, setCertError] = useState('');
-  const [downloadNotice, setDownloadNotice] = useState('');
+  const [downloadedId, setDownloadedId] = useState('');
 
   const handleDownloadCert = (cert) => {
     const content = [
@@ -39,23 +41,24 @@ export default function CertificateModal({ initialTab = 'verify', onClose }) {
     link.click();
     document.body.removeChild(link);
     URL.revokeObjectURL(url);
-    setDownloadNotice(`Downloaded ${cert.id}.txt successfully.`);
+    setDownloadedId(cert.id);
   };
 
   const handleVerifyCert = (e) => {
     e.preventDefault();
     setCertError('');
-    setDownloadNotice('');
+    setDownloadedId('');
     const key = certInput.trim().toUpperCase();
     if (SAMPLE_CERTIFICATES[key]) {
       setVerifiedCert(SAMPLE_CERTIFICATES[key]);
     } else {
       setVerifiedCert(null);
-      setCertError('Certificate ID not found. Try sample ID UK-CERT-2026-7741 or UK-CERT-2026-8820.');
+      setCertError(t.certificateModal.notFound);
     }
   };
 
   const isDownloadMode = activeTab === 'download';
+  const certHi = isDevanagari && verifiedCert?.hi ? verifiedCert.hi : null;
 
   return (
     <div>
@@ -67,15 +70,13 @@ export default function CertificateModal({ initialTab = 'verify', onClose }) {
             <ShieldCheck className="w-5 h-5 text-emerald-400" aria-hidden="true" />
           )}
           <h3 className="text-lg font-extrabold">
-            {isDownloadMode
-              ? 'Apuni Sarkar — Download e-Certificate'
-              : 'Apuni Sarkar — Verify e-Certificate'}
+            {isDownloadMode ? t.certificateModal.titleDownload : t.certificateModal.titleVerify}
           </h3>
         </div>
         <button
           type="button"
           onClick={onClose}
-          aria-label="Close modal"
+          aria-label={t.common.closeModal}
           className="p-1.5 rounded-lg hover:bg-white/10"
         >
           <X className="w-5 h-5" aria-hidden="true" />
@@ -84,7 +85,7 @@ export default function CertificateModal({ initialTab = 'verify', onClose }) {
 
       <div className="p-6 space-y-5">
         {/* Mode Switcher Tabs */}
-        <div className="flex gap-2 border-b border-slate-200 pb-3">
+        <div className="flex flex-wrap gap-2 border-b border-slate-200 pb-3">
           <button
             type="button"
             onClick={() => setActiveTab('verify')}
@@ -93,7 +94,7 @@ export default function CertificateModal({ initialTab = 'verify', onClose }) {
             }`}
           >
             <ShieldCheck className="w-4 h-4" aria-hidden="true" />
-            <span>Verify Authenticity</span>
+            <span>{t.certificateModal.tabVerify}</span>
           </button>
           <button
             type="button"
@@ -103,39 +104,37 @@ export default function CertificateModal({ initialTab = 'verify', onClose }) {
             }`}
           >
             <Download className="w-4 h-4" aria-hidden="true" />
-            <span>Download Certificate</span>
+            <span>{t.certificateModal.tabDownload}</span>
           </button>
         </div>
 
         <p className="text-xs text-slate-600">
-          {isDownloadMode
-            ? 'Enter your Certificate ID (or pick a sample ID below) to fetch and download your digitally signed copy.'
-            : 'Enter a Certificate ID to confirm it was officially issued and digitally signed by the Government of Uttarakhand.'}
+          {isDownloadMode ? t.certificateModal.descDownload : t.certificateModal.descVerify}
         </p>
 
         <form onSubmit={handleVerifyCert} className="flex flex-col sm:flex-row gap-2">
           <label htmlFor="certificate-id-input" className="sr-only">
-            Certificate ID
+            {t.certificateModal.inputLabel}
           </label>
           <input
             id="certificate-id-input"
             type="text"
             value={certInput}
             onChange={(e) => setCertInput(e.target.value)}
-            placeholder="Enter Certificate ID (e.g., UK-CERT-2026-7741)"
+            placeholder={t.certificateModal.inputPlaceholder}
             className="flex-1 rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm font-mono focus:border-ukSaffron focus:outline-none"
           />
           <button
             type="submit"
             className="px-5 py-2.5 rounded-xl bg-ukEmerald hover:bg-emerald-800 text-white text-sm font-bold shrink-0"
           >
-            {isDownloadMode ? 'Fetch Copy' : 'Verify ID'}
+            {isDownloadMode ? t.certificateModal.btnFetch : t.certificateModal.btnVerify}
           </button>
         </form>
 
         {/* Clickable Sample Certificate ID Chips */}
         <div className="flex flex-wrap items-center gap-2 text-xs">
-          <span className="font-bold text-slate-500">Sample IDs:</span>
+          <span className="font-bold text-slate-500">{t.certificateModal.sampleIds}</span>
           {Object.keys(SAMPLE_CERTIFICATES).map((id) => (
             <button
               key={id}
@@ -144,7 +143,7 @@ export default function CertificateModal({ initialTab = 'verify', onClose }) {
                 setCertInput(id);
                 setVerifiedCert(SAMPLE_CERTIFICATES[id]);
                 setCertError('');
-                setDownloadNotice('');
+                setDownloadedId('');
               }}
               className="px-2.5 py-1 rounded-full bg-orange-50 text-ukSaffron border border-orange-200 font-mono font-bold hover:bg-orange-100"
             >
@@ -165,12 +164,14 @@ export default function CertificateModal({ initialTab = 'verify', onClose }) {
               <div>
                 <span className="inline-flex items-center gap-1 text-xs font-extrabold text-ukEmerald bg-emerald-100 px-2.5 py-0.5 rounded-full">
                   <CheckCircle2 className="w-3.5 h-3.5" aria-hidden="true" />
-                  <span>{verifiedCert.status}</span>
+                  <span>{certHi ? certHi.status : verifiedCert.status}</span>
                 </span>
                 <h4 className="text-base font-extrabold text-ukNavy mt-1.5">
-                  {verifiedCert.type}
+                  {isDevanagari ? verifiedCert.hindiType : verifiedCert.type}
                 </h4>
-                <p className="text-xs text-slate-600">{verifiedCert.hindiType}</p>
+                <p className="text-xs text-slate-600">
+                  {isDevanagari ? verifiedCert.type : verifiedCert.hindiType}
+                </p>
               </div>
               <span className="font-mono text-xs font-extrabold text-ukNavy bg-white px-2.5 py-1 rounded border border-slate-300">
                 {verifiedCert.id}
@@ -179,32 +180,37 @@ export default function CertificateModal({ initialTab = 'verify', onClose }) {
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-sm">
               <div>
-                <span className="text-xs text-slate-500 block">Citizen Name</span>
-                <strong className="text-ukNavy">{verifiedCert.holderName}</strong>
+                <span className="text-xs text-slate-500 block">{t.certificateModal.holderName}</span>
+                <strong className="text-ukNavy">{certHi ? certHi.holderName : verifiedCert.holderName}</strong>
               </div>
               <div>
-                <span className="text-xs text-slate-500 block">Father&apos;s Name</span>
-                <strong className="text-ukNavy">{verifiedCert.fatherName}</strong>
+                <span className="text-xs text-slate-500 block">{t.certificateModal.fatherName}</span>
+                <strong className="text-ukNavy">{certHi ? certHi.fatherName : verifiedCert.fatherName}</strong>
               </div>
               <div>
-                <span className="text-xs text-slate-500 block">District / Tehsil</span>
+                <span className="text-xs text-slate-500 block">{t.certificateModal.districtTehsil}</span>
                 <strong className="text-ukNavy">
-                  {verifiedCert.district} / {verifiedCert.tehsil}
+                  {certHi
+                    ? `${certHi.district} / ${certHi.tehsil}`
+                    : `${verifiedCert.district} / ${verifiedCert.tehsil}`}
                 </strong>
               </div>
               <div>
-                <span className="text-xs text-slate-500 block">Issue Date</span>
-                <strong className="text-ukNavy">{verifiedCert.issueDate}</strong>
+                <span className="text-xs text-slate-500 block">{t.certificateModal.issueDate}</span>
+                <strong className="text-ukNavy">{certHi ? certHi.issueDate : verifiedCert.issueDate}</strong>
               </div>
               <div className="sm:col-span-2">
-                <span className="text-xs text-slate-500 block">Issuing Authority</span>
-                <strong className="text-ukNavy">{verifiedCert.issuingAuthority}</strong>
+                <span className="text-xs text-slate-500 block">{t.certificateModal.issuingAuthority}</span>
+                <strong className="text-ukNavy">
+                  {certHi ? certHi.issuingAuthority : verifiedCert.issuingAuthority}
+                </strong>
               </div>
             </div>
 
-            {downloadNotice && (
+            {downloadedId && (
               <p className="text-xs font-bold text-ukEmerald bg-white px-3 py-2 rounded-lg border border-emerald-200">
-                {downloadNotice}
+                {t.certificateModal.downloadSuccessPrefix} {downloadedId}.txt{' '}
+                {t.certificateModal.downloadSuccessSuffix}
               </p>
             )}
 
@@ -215,7 +221,7 @@ export default function CertificateModal({ initialTab = 'verify', onClose }) {
                 className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-ukSaffron hover:bg-ukSaffronLight text-white text-sm font-bold shadow-sm"
               >
                 <Download className="w-4 h-4" aria-hidden="true" />
-                <span>Download Verified Certificate</span>
+                <span>{t.certificateModal.downloadBtn}</span>
               </button>
             </div>
           </div>

@@ -73,7 +73,7 @@ export default function Header() {
                 </span>
               </div>
               <p className="text-xs sm:text-sm font-medium text-slate-600">
-                उत्तराखंड सरकार <span className="text-slate-400">|</span> Government of Uttarakhand
+                {t.govTitle} <span className="text-slate-400">|</span> {t.govSubtitle}
               </p>
             </div>
           </button>
@@ -145,7 +145,7 @@ export default function Header() {
             <button
               type="button"
               onClick={() => setMobileMenuOpen((prev) => !prev)}
-              aria-label="Toggle navigation menu"
+              aria-label={t.common.toggleMenu}
               className="p-2 rounded-md border border-slate-300 text-ukNavy hover:bg-slate-100"
             >
               {mobileMenuOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}

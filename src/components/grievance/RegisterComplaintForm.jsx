@@ -11,7 +11,12 @@ import {
   Building2,
 } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
-import { UTTARAKHAND_DISTRICTS, GRIEVANCE_CATEGORIES } from '../../data/complaints';
+import {
+  UTTARAKHAND_DISTRICTS,
+  GRIEVANCE_CATEGORIES,
+  getDistrictDisplay,
+  getDepartmentDisplay,
+} from '../../data/complaints';
 
 const EMPTY_FORM = {
   district: 'Uttarkashi',
@@ -37,7 +42,7 @@ function generateUniqueComplaintId(existingComplaints) {
 }
 
 export default function RegisterComplaintForm() {
-  const { t, complaints, addComplaint, setTrackedId, setGrievanceTab } = useApp();
+  const { t, isDevanagari, complaints, addComplaint, setTrackedId, setGrievanceTab } = useApp();
 
   const [step, setStep] = useState(1);
   const [formData, setFormData] = useState(EMPTY_FORM);
@@ -52,15 +57,15 @@ export default function RegisterComplaintForm() {
     setFormError('');
     if (step === 2) {
       if (!formData.citizenName.trim()) {
-        setFormError('Please enter your full name.');
+        setFormError(t.grievanceExtra.errorName);
         return;
       }
       if (!/^\d{10}$/.test(formData.mobile.trim())) {
-        setFormError('Please enter a valid 10-digit mobile number.');
+        setFormError(t.grievanceExtra.errorMobile);
         return;
       }
       if (!formData.address.trim()) {
-        setFormError('Please enter your village, ward, or block address.');
+        setFormError(t.grievanceExtra.errorAddress);
         return;
       }
     }
@@ -72,11 +77,11 @@ export default function RegisterComplaintForm() {
     e.preventDefault();
     setFormError('');
     if (!formData.subject.trim() || !formData.description.trim()) {
-      setFormError('Please enter both a subject and detailed description of your issue.');
+      setFormError(t.grievanceExtra.errorSubjectDesc);
       return;
     }
     if (!formData.declared) {
-      setFormError('Please accept the self-declaration checkbox to proceed.');
+      setFormError(t.grievanceExtra.errorDeclaration);
       return;
     }
 
@@ -129,16 +134,18 @@ export default function RegisterComplaintForm() {
               <CheckCircle2 className="w-7 h-7 text-ukEmerald shrink-0" aria-hidden="true" />
               <div>
                 <h3 className="text-base font-extrabold text-ukNavy">
-                  Complaint Registered Successfully!
+                  {t.grievanceExtra.successTitle}
                 </h3>
                 <p className="text-sm text-slate-600 mt-0.5">
-                  Your Tracking ID:{' '}
+                  {t.grievanceExtra.trackingIdLabel}{' '}
                   <span className="font-mono font-extrabold text-ukSaffron bg-orange-50 px-2 py-0.5 rounded border border-orange-200">
                     {submittedComplaint.id}
                   </span>
                 </p>
                 <p className="text-xs text-slate-500 mt-1">
-                  Routed to {submittedComplaint.department} ({submittedComplaint.district})
+                  {t.grievanceExtra.routedTo}{' '}
+                  {getDepartmentDisplay(submittedComplaint.department, isDevanagari)} (
+                  {getDistrictDisplay(submittedComplaint.district, isDevanagari)})
                 </p>
               </div>
             </div>
@@ -150,7 +157,7 @@ export default function RegisterComplaintForm() {
               }}
               className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg bg-ukNavy hover:bg-ukNavyDark text-white text-sm font-bold shrink-0"
             >
-              <span>Track Now</span>
+              <span>{t.grievanceExtra.trackNowBtn}</span>
               <ArrowRight className="w-4 h-4" aria-hidden="true" />
             </button>
           </div>
@@ -201,7 +208,7 @@ export default function RegisterComplaintForm() {
               >
                 {UTTARAKHAND_DISTRICTS.map((dist) => (
                   <option key={dist} value={dist}>
-                    {dist}
+                    {getDistrictDisplay(dist, isDevanagari)}
                   </option>
                 ))}
               </select>
@@ -219,7 +226,7 @@ export default function RegisterComplaintForm() {
               >
                 {GRIEVANCE_CATEGORIES.map((cat) => (
                   <option key={cat.id} value={cat.id}>
-                    {cat.label}
+                    {isDevanagari ? cat.hindiLabel : cat.label}
                   </option>
                 ))}
               </select>
@@ -229,7 +236,9 @@ export default function RegisterComplaintForm() {
               <Building2 className="w-5 h-5 text-ukSaffron shrink-0" aria-hidden="true" />
               <div className="text-sm">
                 <span className="text-slate-500">{t.grievance.departmentLabel}: </span>
-                <strong className="text-ukNavy">{selectedCategory.department}</strong>
+                <strong className="text-ukNavy">
+                  {isDevanagari ? selectedCategory.hindiDepartment : selectedCategory.department}
+                </strong>
               </div>
             </div>
           </div>
@@ -247,7 +256,7 @@ export default function RegisterComplaintForm() {
                 type="text"
                 value={formData.citizenName}
                 onChange={(e) => setFormData({ ...formData, citizenName: e.target.value })}
-                placeholder="e.g., Harshit Raj"
+                placeholder={t.grievanceExtra.namePlaceholder}
                 className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm focus:border-ukSaffron focus:outline-none"
               />
             </div>
@@ -259,12 +268,24 @@ export default function RegisterComplaintForm() {
               <input
                 id="citizen-mobile"
                 type="tel"
-                maxLength={10}
+                inputMode="numeric"
                 value={formData.mobile}
                 onChange={(e) =>
-                  setFormData({ ...formData, mobile: e.target.value.replace(/\D/g, '') })
+                  setFormData({
+                    ...formData,
+                    mobile: e.target.value.replace(/\D/g, '').slice(0, 10),
+                  })
                 }
-                placeholder="10-digit mobile number"
+                onPaste={(e) => {
+                  const pasted = e.clipboardData.getData('text').replace(/\D/g, '');
+                  if (!pasted) return;
+                  e.preventDefault();
+                  setFormData({
+                    ...formData,
+                    mobile: pasted.length > 10 ? pasted.slice(-10) : pasted,
+                  });
+                }}
+                placeholder={t.grievanceExtra.mobilePlaceholder}
                 className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm focus:border-ukSaffron focus:outline-none"
               />
             </div>
@@ -278,7 +299,7 @@ export default function RegisterComplaintForm() {
                 type="email"
                 value={formData.email}
                 onChange={(e) => setFormData({ ...formData, email: e.target.value })}
-                placeholder="name@example.com"
+                placeholder={t.grievanceExtra.emailPlaceholder}
                 className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm focus:border-ukSaffron focus:outline-none"
               />
             </div>
@@ -292,7 +313,7 @@ export default function RegisterComplaintForm() {
                 type="text"
                 value={formData.address}
                 onChange={(e) => setFormData({ ...formData, address: e.target.value })}
-                placeholder="Village / Mohalla / Block"
+                placeholder={t.grievanceExtra.addressPlaceholder}
                 className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm focus:border-ukSaffron focus:outline-none"
               />
             </div>
@@ -311,7 +332,7 @@ export default function RegisterComplaintForm() {
                 type="text"
                 value={formData.subject}
                 onChange={(e) => setFormData({ ...formData, subject: e.target.value })}
-                placeholder="Short summary of your grievance"
+                placeholder={t.grievanceExtra.subjectPlaceholder}
                 className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm focus:border-ukSaffron focus:outline-none"
               />
             </div>
@@ -325,7 +346,7 @@ export default function RegisterComplaintForm() {
                 rows={4}
                 value={formData.description}
                 onChange={(e) => setFormData({ ...formData, description: e.target.value })}
-                placeholder="Describe the location, duration, and details of the problem..."
+                placeholder={t.grievanceExtra.descriptionPlaceholder}
                 className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm focus:border-ukSaffron focus:outline-none"
               />
             </div>

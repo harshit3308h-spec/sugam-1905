@@ -13,7 +13,7 @@ import {
   Layers,
 } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
-import { PILLARS, SERVICES } from '../../data/services';
+import { PILLARS, SERVICES, getLocalizedService } from '../../data/services';
 
 const ICON_MAP = {
   FileCheck2,
@@ -26,6 +26,7 @@ const ICON_MAP = {
 export default function ServicesSection() {
   const {
     t,
+    isDevanagari,
     searchQuery,
     setSearchQuery,
     activePillar,
@@ -41,7 +42,9 @@ export default function ServicesSection() {
       service.name.toLowerCase().includes(q) ||
       service.hindiName.toLowerCase().includes(q) ||
       service.shortDesc.toLowerCase().includes(q) ||
-      service.department.toLowerCase().includes(q);
+      service.department.toLowerCase().includes(q) ||
+      (service.hi?.shortDesc || '').toLowerCase().includes(q) ||
+      (service.hi?.department || '').toLowerCase().includes(q);
     return matchesPillar && matchesSearch;
   });
 
@@ -134,6 +137,7 @@ export default function ServicesSection() {
             {filteredServices.map((service) => {
               const pillarObj = PILLARS.find((p) => p.id === service.pillar);
               const PillarIcon = ICON_MAP[pillarObj?.icon || 'FileCheck2'];
+              const localized = getLocalizedService(service, isDevanagari);
               return (
                 <article
                   key={service.id}
@@ -165,16 +169,16 @@ export default function ServicesSection() {
                     </div>
 
                     <h3 className="text-lg font-extrabold text-ukNavy group-hover:text-ukSaffron transition-colors">
-                      {service.name}
+                      {localized.primaryName}
                     </h3>
-                    <p className="text-xs font-semibold text-slate-500 mb-2">{service.hindiName}</p>
-                    <p className="text-sm text-slate-600 leading-relaxed">{service.shortDesc}</p>
+                    <p className="text-xs font-semibold text-slate-500 mb-2">{localized.secondaryName}</p>
+                    <p className="text-sm text-slate-600 leading-relaxed">{localized.shortDesc}</p>
                   </div>
 
                   <div className="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between gap-2">
                     <span className="inline-flex items-center gap-1 text-xs font-medium text-slate-500">
                       <Clock className="w-3.5 h-3.5 text-ukSaffron" aria-hidden="true" />
-                      <span>{service.sla}</span>
+                      <span>{localized.sla}</span>
                     </span>
                     <span className="inline-flex items-center gap-1 text-xs font-bold text-ukSaffron group-hover:translate-x-0.5 transition-transform">
                       <span>{t.pillars.viewDetails}</span>

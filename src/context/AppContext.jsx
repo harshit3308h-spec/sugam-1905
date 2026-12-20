@@ -49,7 +49,10 @@ export function AppProvider({ children }) {
   const [surveys, setSurveys] = useState(() => {
     try {
       const saved = localStorage.getItem(STORAGE_KEY_SURVEYS);
-      if (saved) return JSON.parse(saved);
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (Array.isArray(parsed)) return parsed;
+      }
     } catch {
       // Ignore storage errors
     }
@@ -114,6 +117,7 @@ export function AppProvider({ children }) {
   };
 
   const t = TRANSLATIONS[lang] || TRANSLATIONS.en;
+  const isDevanagari = lang !== 'en';
 
   return (
     <AppContext.Provider
@@ -121,6 +125,7 @@ export function AppProvider({ children }) {
         lang,
         setLang,
         t,
+        isDevanagari,
         highContrast,
         setHighContrast,
         fontScale,

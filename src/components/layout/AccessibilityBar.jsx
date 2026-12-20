@@ -32,7 +32,7 @@ export default function AccessibilityBar() {
           </a>
           <span className="hidden sm:inline text-slate-500">|</span>
           <span className="hidden sm:inline text-slate-300">
-            GIGW 3.0 Compliant • WCAG 2.1 AA
+            {t.common.gigwBadge}
           </span>
         </div>
 
@@ -57,7 +57,7 @@ export default function AccessibilityBar() {
           <div
             className="inline-flex items-center rounded border border-slate-600 overflow-hidden bg-slate-800"
             role="group"
-            aria-label="Font size controls"
+            aria-label={t.common.fontSizeControls}
           >
             <button
               type="button"
@@ -95,7 +95,7 @@ export default function AccessibilityBar() {
           <div className="inline-flex items-center gap-1 bg-slate-800 border border-slate-600 rounded px-2 py-0.5">
             <Globe className="w-3.5 h-3.5 text-ukSaffronLight" aria-hidden="true" />
             <label htmlFor="language-select" className="sr-only">
-              Select Language
+              {t.common.selectLanguage}
             </label>
             <select
               id="language-select"
@@ -116,7 +116,7 @@ export default function AccessibilityBar() {
             <div className="inline-flex items-center gap-2 bg-emerald-900/70 border border-emerald-500/50 rounded px-2.5 py-1">
               <UserCheck className="w-3.5 h-3.5 text-emerald-300" aria-hidden="true" />
               <span className="font-semibold text-emerald-100">
-                {user.name} ({user.role === 'officer' ? 'Officer' : 'Citizen'})
+                {user.name} ({user.role === 'officer' ? t.common.roleOfficer : t.common.roleCitizen})
               </span>
               <button
                 type="button"

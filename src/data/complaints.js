@@ -16,15 +16,79 @@ export const UTTARAKHAND_DISTRICTS = [
   'Uttarkashi',
 ];
 
+export const DISTRICT_HINDI = {
+  Almora: 'अल्मोड़ा',
+  Bageshwar: 'बागेश्वर',
+  Chamoli: 'चमोली',
+  Champawat: 'चम्पावत',
+  Dehradun: 'देहरादून',
+  Haridwar: 'हरिद्वार',
+  Nainital: 'नैनीताल',
+  'Pauri Garhwal': 'पौड़ी गढ़वाल',
+  Pithoragarh: 'पिथौरागढ़',
+  Rudraprayag: 'रुद्रप्रयाग',
+  'Tehri Garhwal': 'टिहरी गढ़वाल',
+  'Udham Singh Nagar': 'ऊधम सिंह नगर',
+  Uttarkashi: 'उत्तरकाशी',
+};
+
 export const GRIEVANCE_CATEGORIES = [
-  { id: 'electricity', label: 'Electricity & Power Supply (UPCL)', department: 'Uttarakhand Power Corporation Ltd.' },
-  { id: 'water', label: 'Drinking Water & Pipeline (Jal Sansthan)', department: 'Uttarakhand Jal Sansthan' },
-  { id: 'roads', label: 'Hill Roads, Landslides & PWD', department: 'Public Works Department (PWD)' },
-  { id: 'revenue', label: 'Revenue, Bhulekh & Certificates', department: 'Revenue Department / Apuni Sarkar' },
-  { id: 'ration', label: 'Ration Card & Food Supply (FCS)', department: 'Food, Civil Supplies & Consumer Affairs' },
-  { id: 'pension', label: 'Social Welfare & Pensions (SSP)', department: 'Social Welfare Department' },
-  { id: 'health', label: 'Healthcare & Ayushman Card', department: 'Medical Health & Family Welfare' },
-  { id: 'police', label: 'Public Safety & Police Assistance', department: 'Uttarakhand Police' },
+  {
+    id: 'electricity',
+    label: 'Electricity & Power Supply (UPCL)',
+    hindiLabel: 'बिजली एवं विद्युत आपूर्ति (UPCL)',
+    department: 'Uttarakhand Power Corporation Ltd.',
+    hindiDepartment: 'उत्तराखंड पावर कॉरपोरेशन लिमिटेड (UPCL)',
+  },
+  {
+    id: 'water',
+    label: 'Drinking Water & Pipeline (Jal Sansthan)',
+    hindiLabel: 'पेयजल एवं पाइपलाइन (जल संस्थान)',
+    department: 'Uttarakhand Jal Sansthan',
+    hindiDepartment: 'उत्तराखंड जल संस्थान',
+  },
+  {
+    id: 'roads',
+    label: 'Hill Roads, Landslides & PWD',
+    hindiLabel: 'पर्वतीय सड़कें, भूस्खलन एवं लोनिवि (PWD)',
+    department: 'Public Works Department (PWD)',
+    hindiDepartment: 'लोक निर्माण विभाग (PWD)',
+  },
+  {
+    id: 'revenue',
+    label: 'Revenue, Bhulekh & Certificates',
+    hindiLabel: 'राजस्व, भूलेख एवं प्रमाण-पत्र',
+    department: 'Revenue Department / Apuni Sarkar',
+    hindiDepartment: 'राजस्व विभाग / अपनी सरकार',
+  },
+  {
+    id: 'ration',
+    label: 'Ration Card & Food Supply (FCS)',
+    hindiLabel: 'राशन कार्ड एवं खाद्य आपूर्ति (FCS)',
+    department: 'Food, Civil Supplies & Consumer Affairs',
+    hindiDepartment: 'खाद्य, नागरिक आपूर्ति एवं उपभोक्ता मामले विभाग',
+  },
+  {
+    id: 'pension',
+    label: 'Social Welfare & Pensions (SSP)',
+    hindiLabel: 'समाज कल्याण एवं पेंशन (SSP)',
+    department: 'Social Welfare Department',
+    hindiDepartment: 'समाज कल्याण विभाग',
+  },
+  {
+    id: 'health',
+    label: 'Healthcare & Ayushman Card',
+    hindiLabel: 'स्वास्थ्य सेवाएं एवं आयुष्मान कार्ड',
+    department: 'Medical Health & Family Welfare',
+    hindiDepartment: 'चिकित्सा स्वास्थ्य एवं परिवार कल्याण विभाग',
+  },
+  {
+    id: 'police',
+    label: 'Public Safety & Police Assistance',
+    hindiLabel: 'जन सुरक्षा एवं पुलिस सहायता',
+    department: 'Uttarakhand Police',
+    hindiDepartment: 'उत्तराखंड पुलिस',
+  },
 ];
 
 // Stage numbers: 1 = Registered, 2 = Assigned to Dept, 3 = Field Verification, 4 = Resolved
@@ -43,6 +107,12 @@ export const INITIAL_COMPLAINTS = [
     stage: 3,
     officerNote: 'Junior Engineer (Jal Sansthan, Uttarkashi) inspected the site on 20 Nov 2026. Replacement valve sanctioned; repair scheduled within 24 hours.',
     attachmentName: 'gyansu_pipeline_photo.jpg',
+    hi: {
+      subject: 'ज्ञानसू ऊपरी गली में 4 दिनों से पेयजल दबाव कम है',
+      description: 'ज्ञानसू प्राथमिक विद्यालय के पास मुख्य आपूर्ति वाल्व लीक होने के कारण 18 परिवारों में पानी का दबाव अत्यंत कम हो गया है।',
+      filedDate: '18 नवम्बर 2026',
+      officerNote: 'कनिष्ठ अभियंता (जल संस्थान, उत्तरकाशी) ने 20 नवम्बर 2026 को स्थल निरीक्षण किया। नया वाल्व स्वीकृत हो गया है; 24 घंटे में मरम्मत निर्धारित है।',
+    },
   },
   {
     id: 'UK-1905-2026-1002',
@@ -58,5 +128,21 @@ export const INITIAL_COMPLAINTS = [
     stage: 4,
     officerNote: 'UPCL Sub-Station team balanced transformer load and replaced faulty MCB on 15 Nov 2026. Verified with citizen over phone.',
     attachmentName: null,
+    hi: {
+      subject: 'लगातार वोल्टेज उतार-चढ़ाव एवं स्ट्रीट लाइट खंभे में खराबी',
+      description: 'ट्रांसफॉर्मर फेज असंतुलन के कारण शाम के समय वोल्टेज गिर रहा है और 3 स्ट्रीट लाइटें बंद पड़ी हैं।',
+      filedDate: '12 नवम्बर 2026',
+      officerNote: 'UPCL उप-केंद्र टीम ने 15 नवम्बर 2026 को ट्रांसफॉर्मर लोड संतुलित कर खराब MCB बदल दी है। फोन पर नागरिक से पुष्टि हो चुकी है।',
+    },
   },
 ];
+
+export function getDistrictDisplay(district, isDevanagari) {
+  return isDevanagari ? DISTRICT_HINDI[district] || district : district;
+}
+
+export function getDepartmentDisplay(department, isDevanagari) {
+  if (!isDevanagari) return department;
+  const matched = GRIEVANCE_CATEGORIES.find((cat) => cat.department === department);
+  return matched ? matched.hindiDepartment : department;
+}

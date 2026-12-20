@@ -1,5 +1,5 @@
 // Citizen-intent category tabs and the 15 official Uttarakhand state portals.
-// Each service's `portalUrl` is linked in both the search dropdown and the Service Detail modal.
+// Each service stores English fields plus a `hi` block for Hindi/Devanagari display.
 
 export const PILLARS = [
   { id: 'p1', key: 'p1', icon: 'FileCheck2', accent: 'text-ukSaffron bg-orange-50 border-orange-200' },
@@ -30,6 +30,19 @@ export const SERVICES = [
     ],
     portalUrl: 'https://eservices.uk.gov.in/',
     supportsCertVerify: true,
+    hi: {
+      department: 'आईटीडीए, उत्तराखंड सरकार',
+      shortDesc: 'आय, जाति, स्थायी निवास, जन्म/मृत्यु सहित 750+ नागरिक प्रमाण-पत्रों के लिए ऑनलाइन आवेदन करें।',
+      purpose: 'एकीकृत ई-गवर्नेंस पोर्टल (eservices.uk.gov.in), जिससे नागरिक तहसील गए बिना राजस्व, पंचायती राज एवं नगर निकाय प्रमाण-पत्रों के लिए घर बैठे आवेदन कर सकते हैं।',
+      sla: '7–15 कार्य दिवस',
+      affidavitNote: 'कोई अनिवार्य नोटरी शपथ-पत्र आवश्यक नहीं है — उत्तराखंड ई-गवर्नेंस नियमों के तहत डिजिटल स्व-घोषणा कानूनी रूप से मान्य है।',
+      documents: [
+        'आधार कार्ड / मतदाता पहचान-पत्र',
+        'पासपोर्ट आकार का फोटो',
+        'बिजली बिल या परिवार रजिस्टर की प्रति',
+        'डिजिटल स्व-घोषणा (ऑनलाइन स्वतः तैयार)',
+      ],
+    },
   },
   {
     id: 'bhulekh',
@@ -48,6 +61,17 @@ export const SERVICES = [
     ],
     portalUrl: 'https://bhulekh.uk.gov.in/public/public_ror/Public_ROR.jsp',
     supportsCertVerify: true,
+    hi: {
+      department: 'राजस्व परिषद, उत्तराखंड',
+      shortDesc: 'डिजिटल रूप से हस्ताक्षरित खतौनी, खसरा संख्या और नामांतरण स्थिति ऑनलाइन देखें एवं डाउनलोड करें।',
+      purpose: 'पारदर्शी भूमि सत्यापन और बैंक ऋण प्रक्रिया हेतु उत्तराखंड के सभी 13 जिलों के भूमि स्वामित्व अभिलेखों (खतौनी) तक त्वरित ऑनलाइन पहुंच।',
+      sla: 'तत्काल डाउनलोड',
+      affidavitNote: 'प्रमाणित डिजिटल खतौनी प्रति देखने या डाउनलोड करने के लिए किसी शपथ-पत्र की आवश्यकता नहीं है।',
+      documents: [
+        'जिला, तहसील एवं ग्राम का नाम',
+        'खाता संख्या या खसरा / गाटा संख्या (अथवा खातेदार का नाम)',
+      ],
+    },
   },
   {
     id: 'rts-act',
@@ -67,6 +91,18 @@ export const SERVICES = [
     ],
     portalUrl: 'https://socialwelfare.uk.gov.in/rts-act/',
     supportsCertVerify: false,
+    hi: {
+      department: 'उत्तराखंड सेवा का अधिकार आयोग',
+      shortDesc: 'अधिसूचित सार्वजनिक सेवाओं की समयबद्ध डिलीवरी गारंटी और देरी पर स्वतः उच्चस्तरीय एस्केलेशन।',
+      purpose: 'यह सुनिश्चित करता है कि सरकारी विभाग अधिसूचित नागरिक सेवाएं तय समय-सीमा में प्रदान करें; देरी होने पर ऑनलाइन प्रथम एवं द्वितीय अपील दर्ज की जा सकती है।',
+      sla: 'अधिसूचित चार्टर अनुसार (3–30 दिन)',
+      affidavitNote: 'आरटीएस देरी की शिकायत या प्रथम अपील दर्ज करने के लिए किसी शपथ-पत्र की आवश्यकता नहीं है।',
+      documents: [
+        'मूल सेवा आवेदन की पावती पर्ची',
+        'आवेदक का मोबाइल नंबर',
+        'आवेदन जमा करने की तिथि',
+      ],
+    },
   },
 
   // Pillar 2: Disaster & Public Safety
@@ -88,6 +124,18 @@ export const SERVICES = [
     ],
     portalUrl: 'https://usdma.uk.gov.in/',
     supportsCertVerify: false,
+    hi: {
+      department: 'उत्तराखंड राज्य आपदा प्रबंधन प्राधिकरण',
+      shortDesc: 'भूस्खलन, बादल फटने, बाढ़ और राहत सहायता के लिए 24×7 आपातकालीन प्रतिक्रिया सेवा।',
+      purpose: 'पर्वतीय एवं मैदानी जिलों में त्वरित बचाव समन्वय, आपदा चेतावनियों और एसडीआरएफ राहत सहायता के लिए राज्य आपातकालीन संचालन केंद्र (1070 / जिला 1077)।',
+      sla: 'तत्काल आपातकालीन सहायता',
+      affidavitNote: 'आपातकालीन बचाव के लिए किसी कागज़ी कार्यवाही या शपथ-पत्र की आवश्यकता नहीं है; राहत हेतु सरल पटवारी सत्यापन होता है।',
+      documents: [
+        'सटीक स्थान / ग्राम / जीपीएस लैंडमार्क',
+        'कॉलर का मोबाइल नंबर',
+        'नुकसान की संक्षिप्त फोटो (वैकल्पिक, आपदा उपरांत राहत हेतु)',
+      ],
+    },
   },
   {
     id: 'gaura-shakti',
@@ -107,6 +155,18 @@ export const SERVICES = [
     ],
     portalUrl: 'https://www.myscheme.gov.in/schemes/gsy',
     supportsCertVerify: true,
+    hi: {
+      department: 'उत्तराखंड पुलिस',
+      shortDesc: 'महिला सुरक्षा SOS, ई-एफआईआर, किरायेदार सत्यापन और चरित्र प्रमाण-पत्र सेवाएं।',
+      purpose: 'महिला सुरक्षा पंजीकरण, डायल 112 से जुड़ा वन-टैप SOS आपातकालीन अलर्ट और उत्तराखंड पुलिस ऐप के माध्यम से नागरिक पुलिस सत्यापन सेवाएं।',
+      sla: 'तत्काल SOS / 7 दिन सत्यापन',
+      affidavitNote: 'गौरा शक्ति पंजीकरण, SOS अलर्ट या गुमशुदा वस्तु की ई-रिपोर्ट के लिए कोई शपथ-पत्र आवश्यक नहीं है।',
+      documents: [
+        'आधार कार्ड / फोटो पहचान-पत्र',
+        'सक्रिय मोबाइल नंबर एवं आपातकालीन संपर्क',
+        'स्थानीय निवास पता (किरायेदार/चरित्र सत्यापन हेतु)',
+      ],
+    },
   },
   {
     id: 'ayushman-card',
@@ -125,6 +185,17 @@ export const SERVICES = [
     ],
     portalUrl: 'https://abdm.gov.in/',
     supportsCertVerify: true,
+    hi: {
+      department: 'राज्य स्वास्थ्य प्राधिकरण (SHA), उत्तराखंड',
+      shortDesc: 'सूचीबद्ध अस्पतालों में प्रति परिवार प्रति वर्ष ₹5 लाख तक का कैशलेस स्वास्थ्य बीमा कवर।',
+      purpose: 'गोल्डन कार्ड डाउनलोड करें, अटल आयुष्मान उत्तराखंड योजना की पात्रता जांचें और कैशलेस सरकारी व निजी सूचीबद्ध अस्पताल खोजें।',
+      sla: 'तत्काल ई-केवाईसी / 48 घंटे में स्वीकृति',
+      affidavitNote: 'कोई शपथ-पत्र आवश्यक नहीं है — राशन कार्ड के साथ आधार ओटीपी द्वारा तत्काल ई-केवाईसी।',
+      documents: [
+        'मोबाइल से लिंक आधार कार्ड',
+        'राज्य राशन कार्ड (NFSA / SFSA)',
+      ],
+    },
   },
 
   // Pillar 3: Daily Utilities & Infra
@@ -146,6 +217,18 @@ export const SERVICES = [
     ],
     portalUrl: 'https://upcl.uk.gov.in/',
     supportsCertVerify: false,
+    hi: {
+      department: 'उत्तराखंड पावर कॉरपोरेशन लिमिटेड (UPCL)',
+      shortDesc: 'बिजली कटौती, ट्रांसफॉर्मर खराबी, नए कनेक्शन और ऑनलाइन बिल सुधार की शिकायत दर्ज करें।',
+      purpose: '24×7 विद्युत दोष निवारण (1912), स्मार्ट मीटर बिलिंग सहायता, लोड वृद्धि और नए घरेलू/व्यावसायिक बिजली कनेक्शन।',
+      sla: '4–24 घंटे (खराबी) / 7 दिन (नया कनेक्शन)',
+      affidavitNote: 'बिजली कटौती, बिल विवाद या सामान्य घरेलू कनेक्शन के लिए किसी शपथ-पत्र की आवश्यकता नहीं है।',
+      documents: [
+        'सर्विस कनेक्शन संख्या / अकाउंट आईडी',
+        'नवीनतम बिजली बिल (बिल विवाद हेतु)',
+        'संपत्ति स्वामित्व / किराया अनुबंध (केवल नए कनेक्शन हेतु)',
+      ],
+    },
   },
   {
     id: 'jal-sansthan',
@@ -165,6 +248,18 @@ export const SERVICES = [
     ],
     portalUrl: 'https://ujs.uk.gov.in/',
     supportsCertVerify: false,
+    hi: {
+      department: 'उत्तराखंड जल संस्थान',
+      shortDesc: 'पेयजल आपूर्ति शिकायत, पाइपलाइन रिसाव मरम्मत, टैंकर अनुरोध और जल बिल सेवाएं।',
+      purpose: 'कम पानी दबाव, दूषित आपूर्ति, टूटी पाइपलाइन की शिकायत करें या जल जीवन मिशन / शहरी घरेलू नल कनेक्शन हेतु आवेदन करें।',
+      sla: '24–48 घंटे (रिसाव/आपूर्ति)',
+      affidavitNote: 'पेयजल शिकायतों या टैंकर बुकिंग के लिए किसी शपथ-पत्र की आवश्यकता नहीं है।',
+      documents: [
+        'उपभोक्ता कनेक्शन आईडी (मौजूदा उपभोक्ताओं हेतु)',
+        'वार्ड / मोहल्ला / ग्राम लैंडमार्क',
+        'पाइपलाइन रिसाव की फोटो (वैकल्पिक)',
+      ],
+    },
   },
   {
     id: 'fcs-ration',
@@ -185,6 +280,19 @@ export const SERVICES = [
     ],
     portalUrl: 'https://fcs.uk.gov.in/',
     supportsCertVerify: true,
+    hi: {
+      department: 'खाद्य, नागरिक आपूर्ति एवं उपभोक्ता मामले विभाग',
+      shortDesc: 'नए राशन कार्ड के लिए आवेदन करें, परिवार के सदस्य जोड़ें/हटाएं और मासिक राशन कोटा जांचें।',
+      purpose: 'NFSA / राज्य खाद्य योजना राशन कार्ड प्रबंधन, उचित दर दुकान (FPS) आवंटन जांच और राशन मात्रा/गुणवत्ता की शिकायत दर्ज करें।',
+      sla: '15 कार्य दिवस',
+      affidavitNote: 'नोटरी शपथ-पत्र आवश्यक नहीं है; आधार और परिवार रजिस्टर के साथ सरल स्व-घोषणा पर्याप्त है।',
+      documents: [
+        'परिवार के सभी सदस्यों के आधार कार्ड',
+        'परिवार रजिस्टर / बिजली बिल की प्रति',
+        'परिवार की महिला मुखिया का पासपोर्ट फोटो',
+        'आय प्रमाण-पत्र (अंत्योदय / PHH हेतु)',
+      ],
+    },
   },
 
   // Pillar 4: Youth & Social Welfare
@@ -206,6 +314,18 @@ export const SERVICES = [
     ],
     portalUrl: 'https://rojgarprayag.uk.gov.in/',
     supportsCertVerify: false,
+    hi: {
+      department: 'कौशल विकास एवं सेवायोजन विभाग',
+      shortDesc: 'आउटसोर्स, निजी एवं कौशल-आधारित रोजगार हेतु उत्तराखंड युवाओं का एकीकृत पोर्टल।',
+      purpose: 'उत्तराखंड के युवाओं को सरकारी आउटसोर्स रिक्तियों, कैंपस ड्राइव और विदेश रोजगार अवसरों से जोड़ने वाला एकल पंजीकरण मंच।',
+      sla: 'तत्काल प्रोफ़ाइल पंजीकरण',
+      affidavitNote: 'नौकरी हेतु पंजीकरण या रिक्ति आवेदन के लिए किसी शपथ-पत्र की आवश्यकता नहीं है।',
+      documents: [
+        'आधार कार्ड',
+        'उत्तराखंड सेवायोजन कार्यालय पंजीकरण (वैकल्पिक)',
+        'शैक्षिक अंकतालिकाएं एवं कौशल प्रमाण-पत्र (PDF)',
+      ],
+    },
   },
   {
     id: 'ssp-pension',
@@ -224,8 +344,21 @@ export const SERVICES = [
       'Income Certificate / BPL Card',
       'Death Certificate (for Widow Pension) or UDID Card (for Divyang)',
     ],
-    portalUrl: 'https://ssp.uk.gov.in/frmApplicationVerificationDetailAtDiffLevels.aspx',
+    portalUrl: 'https://ssp.uk.gov.in/frmApplicantionVerificationDetailAtDiffLevels.aspx',
     supportsCertVerify: true,
+    hi: {
+      department: 'समाज कल्याण विभाग, उत्तराखंड',
+      shortDesc: 'वृद्धावस्था, विधवा, दिव्यांग और किसान पेंशन की मासिक DBT स्थिति के लिए आवेदन व ट्रैक करें।',
+      purpose: 'ऑनलाइन जीवन-प्रमाण स्थिति और बैंक खाता सीडिंग सत्यापन के साथ प्रत्यक्ष लाभ अंतरण (DBT) सामाजिक सुरक्षा पेंशन सेवा।',
+      sla: '30 कार्य दिवस',
+      affidavitNote: 'कोई शपथ-पत्र आवश्यक नहीं है; ग्राम पंचायत / नगर निकाय सत्यापन डिजिटल रूप से किया जाता है।',
+      documents: [
+        'आधार कार्ड एवं आयु प्रमाण',
+        'बैंक पासबुक (आधार-सीडेड DBT खाता)',
+        'आय प्रमाण-पत्र / बीपीएल कार्ड',
+        'मृत्यु प्रमाण-पत्र (विधवा पेंशन हेतु) या UDID कार्ड (दिव्यांग हेतु)',
+      ],
+    },
   },
   {
     id: 'ukpsc-portal',
@@ -245,6 +378,18 @@ export const SERVICES = [
     ],
     portalUrl: 'https://psc.uk.gov.in/',
     supportsCertVerify: false,
+    hi: {
+      department: 'उत्तराखंड लोक सेवा आयोग',
+      shortDesc: 'राज्य सिविल सेवा परीक्षा अधिसूचनाएं, वन-टाइम रजिस्ट्रेशन (OTR), प्रवेश-पत्र और परिणाम।',
+      purpose: 'हरिद्वार स्थित UKPSC द्वारा आयोजित PCS, लोअर PCS, सहायक अभियंता, प्रवक्ता एवं समूह ग परीक्षाओं का आधिकारिक भर्ती पोर्टल।',
+      sla: 'परीक्षा कैलेंडर अनुसार',
+      affidavitNote: 'ऑनलाइन OTR या परीक्षा आवेदन जमा करते समय किसी शपथ-पत्र की आवश्यकता नहीं है।',
+      documents: [
+        'हाईस्कूल एवं स्नातक अंकतालिकाएं',
+        'स्कैन किया हुआ फोटो एवं हस्ताक्षर',
+        'श्रेणी / उत्तराखंड स्थायी निवास प्रमाण-पत्र (आरक्षण दावा हेतु)',
+      ],
+    },
   },
 
   // Pillar 5: Char Dham & Mobility
@@ -267,6 +412,19 @@ export const SERVICES = [
     ],
     portalUrl: 'https://registrationandtouristcare.uk.gov.in/index.php',
     supportsCertVerify: true,
+    hi: {
+      department: 'उत्तराखंड पर्यटन विकास परिषद',
+      shortDesc: 'यमुनोत्री, गंगोत्री, केदारनाथ, बद्रीनाथ एवं हेमकुंड साहिब के लिए निःशुल्क अनिवार्य ई-पास पंजीकरण।',
+      purpose: 'उच्च हिमालयी धामों में क्यूआर-आधारित यात्रा ई-पास, स्वास्थ्य परामर्श और आपातकालीन ट्रैकिंग के साथ सुरक्षित एवं व्यवस्थित तीर्थयात्रा सुनिश्चित करता है।',
+      sla: 'तत्काल QR ई-पास जनरेशन',
+      affidavitNote: '100% निःशुल्क एवं बिना शपथ-पत्र — केवल वैध फोटो पहचान-पत्र और यात्रा तिथियां आवश्यक हैं।',
+      documents: [
+        'आधार कार्ड / पासपोर्ट / ड्राइविंग लाइसेंस',
+        'पासपोर्ट आकार का फोटो',
+        'यात्रा की संभावित तिथियां एवं धाम चयन',
+        'आपातकालीन संपर्क नंबर',
+      ],
+    },
   },
   {
     id: 'utc-bus',
@@ -285,6 +443,17 @@ export const SERVICES = [
     ],
     portalUrl: 'https://utconline.uk.gov.in/home.aspx',
     supportsCertVerify: false,
+    hi: {
+      department: 'उत्तराखंड परिवहन निगम (UTC)',
+      shortDesc: 'उत्तराखंड व एनसीआर के बीच वोल्वो, जनरथ एवं पर्वतीय साधारण बसों की ऑनलाइन सीट बुकिंग।',
+      purpose: 'देहरादून, हरिद्वार, हल्द्वानी, उत्तरकाशी, अल्मोड़ा, पिथौरागढ़ और दिल्ली को जोड़ने वाली बसों के लिए डिजिटल ई-टिकट आरक्षण।',
+      sla: 'तत्काल टिकट पुष्टि',
+      affidavitNote: 'कोई कागज़ी कार्यवाही आवश्यक नहीं — बस में चढ़ते समय मोबाइल पर डिजिटल SMS/PDF टिकट दिखाएं।',
+      documents: [
+        'यात्री का नाम एवं मोबाइल नंबर',
+        'फोटो पहचान-पत्र (केवल रियायती पास पर बोर्डिंग के समय आवश्यक)',
+      ],
+    },
   },
   {
     id: 'hill-road-weather',
@@ -302,5 +471,43 @@ export const SERVICES = [
     ],
     portalUrl: 'https://mausam.imd.gov.in/',
     supportsCertVerify: false,
+    hi: {
+      department: 'लोक निर्माण विभाग (PWD) एवं मौसम विभाग (IMD)',
+      shortDesc: 'NH-58, NH-94, NH-108 की लाइव स्थिति, भूस्खलन मार्ग खुलने की सूचना और IMD मौसम चेतावनियां।',
+      purpose: 'चार धाम व सीमांत जिलों की सड़कों की लाइव स्थिति के साथ रेड/ऑरेंज/येलो IMD बारिश एवं हिमपात चेतावनियों की ताज़ा जानकारी।',
+      sla: 'हर 30 मिनट में लाइव अपडेट',
+      affidavitNote: 'यह सार्वजनिक सूचना फ़ीड है — किसी लॉगिन या दस्तावेज़ की आवश्यकता नहीं है।',
+      documents: [
+        'कोई दस्तावेज़ आवश्यक नहीं — लाइव अलर्ट देखने हेतु अपना जिला या मार्ग चुनें',
+      ],
+    },
   },
 ];
+
+// Helper used by Hero, ServicesSection, and ServiceDetailModal.
+// In Hindi/Devanagari mode, Hindi is the main title and English appears as a small subtitle.
+export function getLocalizedService(service, isDevanagari) {
+  if (!isDevanagari || !service.hi) {
+    return {
+      primaryName: service.name,
+      secondaryName: service.hindiName,
+      department: service.department,
+      shortDesc: service.shortDesc,
+      purpose: service.purpose,
+      sla: service.sla,
+      affidavitNote: service.affidavitNote,
+      documents: service.documents,
+    };
+  }
+
+  return {
+    primaryName: service.hindiName,
+    secondaryName: service.name,
+    department: service.hi.department,
+    shortDesc: service.hi.shortDesc,
+    purpose: service.hi.purpose,
+    sla: service.hi.sla,
+    affidavitNote: service.hi.affidavitNote,
+    documents: service.hi.documents,
+  };
+}

@@ -5,16 +5,16 @@ import { X, BookOpen, Globe2, ExternalLink } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 
 export default function ManualModal({ activeTab = 'manual', onClose }) {
-  const { setActiveModal, setGrievanceTab, scrollToSection } = useApp();
+  const { t, setActiveModal, setGrievanceTab, scrollToSection } = useApp();
 
   return (
     <div>
       <div className="bg-ukNavy text-white px-6 py-4 flex items-center justify-between rounded-t-2xl">
-        <h3 className="text-lg font-extrabold">Training Manual &amp; CPGRAMS Integration</h3>
+        <h3 className="text-lg font-extrabold">{t.manualModal.title}</h3>
         <button
           type="button"
           onClick={onClose}
-          aria-label="Close modal"
+          aria-label={t.common.closeModal}
           className="p-1.5 rounded-lg hover:bg-white/10"
         >
           <X className="w-5 h-5" aria-hidden="true" />
@@ -31,7 +31,7 @@ export default function ManualModal({ activeTab = 'manual', onClose }) {
             }`}
           >
             <BookOpen className="w-4 h-4" aria-hidden="true" />
-            <span>Citizen &amp; Officer Training Manual</span>
+            <span>{t.manualModal.tabManual}</span>
           </button>
           <button
             type="button"
@@ -41,36 +41,38 @@ export default function ManualModal({ activeTab = 'manual', onClose }) {
             }`}
           >
             <Globe2 className="w-4 h-4" aria-hidden="true" />
-            <span>CPGRAMS Central Portal Bridge</span>
+            <span>{t.manualModal.tabCpgrams}</span>
           </button>
         </div>
 
         {activeTab === 'manual' ? (
           <div className="space-y-3 text-sm text-slate-700">
-            <h4 className="font-extrabold text-ukNavy">4-Level Escalation Matrix (L1 → L4)</h4>
+            <h4 className="font-extrabold text-ukNavy">{t.manualModal.escalationTitle}</h4>
             <ul className="space-y-2 list-disc list-inside">
-              <li><strong>Level 1 (Block / Tehsil Officer):</strong> Initial field verification &amp; resolution within 7 working days.</li>
-              <li><strong>Level 2 (District Nodal Officer):</strong> Auto-escalated if unresolved or citizen marks unsatisfied.</li>
-              <li><strong>Level 3 (Departmental HOD):</strong> State-level directorate review with mandatory action report.</li>
-              <li><strong>Level 4 (Secretary / CM Office):</strong> Monthly CM Dashboard review for chronic or systemic issues.</li>
+              <li><strong>{t.manualModal.level1Label}</strong> {t.manualModal.level1Text}</li>
+              <li><strong>{t.manualModal.level2Label}</strong> {t.manualModal.level2Text}</li>
+              <li><strong>{t.manualModal.level3Label}</strong> {t.manualModal.level3Text}</li>
+              <li><strong>{t.manualModal.level4Label}</strong> {t.manualModal.level4Text}</li>
             </ul>
             <p className="text-xs bg-orange-50 border border-orange-200 p-3 rounded-xl text-slate-800">
-              Tip: Citizens can also call toll-free <a href="tel:1905" className="font-bold underline">1905</a> from 7:00 AM to 10:00 PM daily in Hindi, Garhwali, Kumaoni, or Jaunsari.
+              {t.manualModal.tipPrefix}{' '}
+              <a href="tel:1905" className="font-bold underline">1905</a>{' '}
+              {t.manualModal.tipSuffix}
             </p>
           </div>
         ) : (
           <div className="space-y-3 text-sm text-slate-700">
-            <h4 className="font-extrabold text-ukNavy">Lodge Central Government Grievance (CPGRAMS)</h4>
+            <h4 className="font-extrabold text-ukNavy">{t.manualModal.cpgramsTitle}</h4>
             <p>
-              For matters under Central Ministries (Railways, National Highways NHAI, Telecom, Banking, or Central Universities), SUGAM 1905 bridges directly with the Government of India&apos;s <strong>CPGRAMS</strong> (
+              {t.manualModal.cpgramsIntroStart} <strong>CPGRAMS</strong> (
               <code className="bg-slate-100 text-ukNavy px-1 py-0.5 rounded text-xs font-mono">
                 pgportal.gov.in
               </code>
-              ) framework.
+              ) {t.manualModal.cpgramsIntroEnd}
             </p>
             <div className="p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-2 text-xs">
-              <p><strong>State Matters:</strong> Use SUGAM 1905 Register Complaint for instant routing to Uttarakhand departments.</p>
-              <p><strong>Central Matters:</strong> Reference your Uttarakhand district PIN code so CPGRAMS routes to the Dehradun Regional Nodal Office.</p>
+              <p><strong>{t.manualModal.stateMattersLabel}</strong> {t.manualModal.stateMattersText}</p>
+              <p><strong>{t.manualModal.centralMattersLabel}</strong> {t.manualModal.centralMattersText}</p>
             </div>
             <div className="flex flex-wrap items-center gap-3 pt-1">
               <a
@@ -79,7 +81,7 @@ export default function ManualModal({ activeTab = 'manual', onClose }) {
                 rel="noopener noreferrer"
                 className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-ukNavy text-white text-xs font-bold hover:bg-ukNavyDark shadow-sm transition-all"
               >
-                <span>Open CPGRAMS Portal (pgportal.gov.in)</span>
+                <span>{t.manualModal.openCpgramsBtn}</span>
                 <ExternalLink className="w-3.5 h-3.5 text-ukSaffronLight" aria-hidden="true" />
               </a>
               <button
@@ -91,7 +93,7 @@ export default function ManualModal({ activeTab = 'manual', onClose }) {
                 }}
                 className="px-4 py-2 rounded-xl bg-ukSaffron text-white text-xs font-bold hover:bg-ukSaffronLight transition-all"
               >
-                File State Grievance on SUGAM 1905
+                {t.manualModal.fileStateBtn}
               </button>
             </div>
           </div>

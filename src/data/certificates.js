@@ -13,6 +13,15 @@ export const SAMPLE_CERTIFICATES = {
     issuingAuthority: 'Sub-Divisional Magistrate (SDM), Bhatwari',
     status: 'VALID & DIGITALLY SIGNED',
     portal: 'Apuni Sarkar (eservices.uk.gov.in)',
+    hi: {
+      holderName: 'अनन्या जोशी',
+      fatherName: 'श्री प्रकाश चंद्र जोशी',
+      district: 'उत्तरकाशी',
+      tehsil: 'भटवाड़ी',
+      issueDate: '14 अक्टूबर 2026',
+      issuingAuthority: 'उप-जिलाधिकारी (SDM), भटवाड़ी',
+      status: 'वैध एवं डिजिटल रूप से हस्ताक्षरित',
+    },
   },
   'UK-CERT-2026-8820': {
     id: 'UK-CERT-2026-8820',
@@ -26,5 +35,14 @@ export const SAMPLE_CERTIFICATES = {
     issuingAuthority: 'Tehsildar, Ranikhet',
     status: 'VALID & DIGITALLY SIGNED',
     portal: 'Apuni Sarkar (eservices.uk.gov.in)',
+    hi: {
+      holderName: 'दीपक बिष्ट',
+      fatherName: 'श्री मोहन सिंह बिष्ट',
+      district: 'अल्मोड़ा',
+      tehsil: 'रानीखेत',
+      issueDate: '02 नवम्बर 2026',
+      issuingAuthority: 'तहसीलदार, रानीखेत',
+      status: 'वैध एवं डिजिटल रूप से हस्ताक्षरित',
+    },
   },
 };

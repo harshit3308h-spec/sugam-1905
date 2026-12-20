@@ -11,9 +11,10 @@ import {
   Paperclip,
 } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
+import { getDistrictDisplay, getDepartmentDisplay } from '../../data/complaints';
 
 export default function TrackComplaintPanel() {
-  const { t, complaints, trackedId, setTrackedId, setActiveModal } = useApp();
+  const { t, isDevanagari, complaints, trackedId, setTrackedId, setActiveModal } = useApp();
   const [trackInput, setTrackInput] = useState(trackedId);
 
   // Keep search input in sync when another button selects a complaint to track
@@ -93,117 +94,133 @@ export default function TrackComplaintPanel() {
                   : 'bg-white text-ukNavy border-slate-300 hover:border-ukSaffron'
               }`}
             >
-              {item.id} ({item.district})
+              {item.id} ({getDistrictDisplay(item.district, isDevanagari)})
             </button>
           );
         })}
       </div>
 
       {/* Complaint Detail & 4-Stage Timeline */}
-      {activeComplaint ? (
-        <div className="bg-white rounded-2xl border border-slate-200 p-5 sm:p-6 shadow-sm space-y-6">
-          <div className="flex flex-col md:flex-row md:items-start justify-between gap-4 border-b border-slate-100 pb-4">
-            <div>
-              <div className="flex items-center gap-2 flex-wrap">
-                <span className="font-mono text-sm font-extrabold text-ukSaffron bg-orange-50 px-2.5 py-0.5 rounded border border-orange-200">
-                  {activeComplaint.id}
-                </span>
-                <span className="inline-flex items-center gap-1 text-xs font-bold px-2.5 py-0.5 rounded-full bg-emerald-50 text-ukEmerald border border-emerald-200">
-                  {activeComplaint.stage === 4 ? 'Resolved' : 'In Progress'}
-                </span>
+      {activeComplaint ? (() => {
+        const displaySubject =
+          isDevanagari && activeComplaint.hi ? activeComplaint.hi.subject : activeComplaint.subject;
+        const displayDescription =
+          isDevanagari && activeComplaint.hi ? activeComplaint.hi.description : activeComplaint.description;
+        const displayFiledDate =
+          isDevanagari && activeComplaint.hi ? activeComplaint.hi.filedDate : activeComplaint.filedDate;
+        const displayOfficerNote =
+          isDevanagari && activeComplaint.hi ? activeComplaint.hi.officerNote : activeComplaint.officerNote;
+
+        return (
+          <div className="bg-white rounded-2xl border border-slate-200 p-5 sm:p-6 shadow-sm space-y-6">
+            <div className="flex flex-col md:flex-row md:items-start justify-between gap-4 border-b border-slate-100 pb-4">
+              <div>
+                <div className="flex items-center gap-2 flex-wrap">
+                  <span className="font-mono text-sm font-extrabold text-ukSaffron bg-orange-50 px-2.5 py-0.5 rounded border border-orange-200">
+                    {activeComplaint.id}
+                  </span>
+                  <span className="inline-flex items-center gap-1 text-xs font-bold px-2.5 py-0.5 rounded-full bg-emerald-50 text-ukEmerald border border-emerald-200">
+                    {activeComplaint.stage === 4
+                      ? t.grievanceExtra.statusResolved
+                      : t.grievanceExtra.statusInProgress}
+                  </span>
+                </div>
+                <h3 className="text-lg font-extrabold text-ukNavy mt-2">
+                  {displaySubject}
+                </h3>
+                <p className="text-sm text-slate-600 mt-1">{displayDescription}</p>
               </div>
-              <h3 className="text-lg font-extrabold text-ukNavy mt-2">
-                {activeComplaint.subject}
-              </h3>
-              <p className="text-sm text-slate-600 mt-1">{activeComplaint.description}</p>
-            </div>
 
-            <div className="text-xs text-slate-600 space-y-1 shrink-0 bg-slate-50 p-3 rounded-xl border border-slate-200">
-              <p className="flex items-center gap-1.5">
-                <MapPin className="w-3.5 h-3.5 text-ukSaffron" aria-hidden="true" />
-                <strong>District:</strong> {activeComplaint.district}
-              </p>
-              <p className="flex items-center gap-1.5">
-                <Building2 className="w-3.5 h-3.5 text-ukNavy" aria-hidden="true" />
-                <strong>Dept:</strong> {activeComplaint.department}
-              </p>
-              <p className="flex items-center gap-1.5">
-                <Clock className="w-3.5 h-3.5 text-ukEmerald" aria-hidden="true" />
-                <strong>Filed:</strong> {activeComplaint.filedDate}
-              </p>
-              {activeComplaint.attachmentName && (
+              <div className="text-xs text-slate-600 space-y-1 shrink-0 bg-slate-50 p-3 rounded-xl border border-slate-200">
                 <p className="flex items-center gap-1.5">
-                  <Paperclip className="w-3.5 h-3.5 text-ukSaffron" aria-hidden="true" />
-                  <strong>Attachment:</strong>{' '}
-                  <span className="font-mono break-all">{activeComplaint.attachmentName}</span>
+                  <MapPin className="w-3.5 h-3.5 text-ukSaffron" aria-hidden="true" />
+                  <strong>{t.grievanceExtra.metaDistrict}</strong>{' '}
+                  {getDistrictDisplay(activeComplaint.district, isDevanagari)}
                 </p>
-              )}
+                <p className="flex items-center gap-1.5">
+                  <Building2 className="w-3.5 h-3.5 text-ukNavy" aria-hidden="true" />
+                  <strong>{t.grievanceExtra.metaDept}</strong>{' '}
+                  {getDepartmentDisplay(activeComplaint.department, isDevanagari)}
+                </p>
+                <p className="flex items-center gap-1.5">
+                  <Clock className="w-3.5 h-3.5 text-ukEmerald" aria-hidden="true" />
+                  <strong>{t.grievanceExtra.metaFiled}</strong> {displayFiledDate}
+                </p>
+                {activeComplaint.attachmentName && (
+                  <p className="flex items-center gap-1.5">
+                    <Paperclip className="w-3.5 h-3.5 text-ukSaffron" aria-hidden="true" />
+                    <strong>{t.grievanceExtra.metaAttachment}</strong>{' '}
+                    <span className="font-mono break-all">{activeComplaint.attachmentName}</span>
+                  </p>
+                )}
+              </div>
             </div>
-          </div>
 
-          {/* 4-Stage Visual Timeline */}
-          <div>
-            <h4 className="text-xs font-bold uppercase tracking-wider text-slate-500 mb-4">
-              Live Redressal Progress (4-Stage Timeline)
-            </h4>
-            <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
-              {stages.map((st) => {
-                const completed = activeComplaint.stage >= st.num;
-                const current = activeComplaint.stage === st.num;
-                return (
-                  <div
-                    key={st.num}
-                    className={`p-3.5 rounded-xl border-2 flex items-center sm:flex-col sm:text-center gap-3 transition-all ${
-                      completed
-                        ? 'bg-emerald-50 border-ukEmerald text-emerald-950'
-                        : 'bg-slate-50 border-slate-200 text-slate-400'
-                    }`}
-                  >
+            {/* 4-Stage Visual Timeline */}
+            <div>
+              <h4 className="text-xs font-bold uppercase tracking-wider text-slate-500 mb-4">
+                {t.grievanceExtra.timelineHeading}
+              </h4>
+              <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
+                {stages.map((st) => {
+                  const completed = activeComplaint.stage >= st.num;
+                  const current = activeComplaint.stage === st.num;
+                  return (
                     <div
-                      className={`w-8 h-8 rounded-full flex items-center justify-center font-extrabold text-sm shrink-0 ${
+                      key={st.num}
+                      className={`p-3.5 rounded-xl border-2 flex items-center sm:flex-col sm:text-center gap-3 transition-all ${
                         completed
-                          ? 'bg-ukEmerald text-white'
-                          : 'bg-slate-200 text-slate-500'
+                          ? 'bg-emerald-50 border-ukEmerald text-emerald-950'
+                          : 'bg-slate-50 border-slate-200 text-slate-400'
                       }`}
                     >
-                      {completed ? <CheckCircle2 className="w-5 h-5" aria-hidden="true" /> : st.num}
+                      <div
+                        className={`w-8 h-8 rounded-full flex items-center justify-center font-extrabold text-sm shrink-0 ${
+                          completed
+                            ? 'bg-ukEmerald text-white'
+                            : 'bg-slate-200 text-slate-500'
+                        }`}
+                      >
+                        {completed ? <CheckCircle2 className="w-5 h-5" aria-hidden="true" /> : st.num}
+                      </div>
+                      <div>
+                        <p className="text-xs sm:text-sm font-bold">{st.label}</p>
+                        {current && (
+                          <span className="inline-block mt-1 text-[10px] font-extrabold uppercase tracking-wider px-2 py-0.5 rounded bg-ukSaffron text-white">
+                            {t.grievanceExtra.currentStage}
+                          </span>
+                        )}
+                      </div>
                     </div>
-                    <div>
-                      <p className="text-xs sm:text-sm font-bold">{st.label}</p>
-                      {current && (
-                        <span className="inline-block mt-1 text-[10px] font-extrabold uppercase tracking-wider px-2 py-0.5 rounded bg-ukSaffron text-white">
-                          Current Stage
-                        </span>
-                      )}
-                    </div>
-                  </div>
-                );
-              })}
+                  );
+                })}
+              </div>
             </div>
-          </div>
 
-          {/* Officer Action Note & Survey CTA */}
-          <div className="bg-orange-50/70 border border-orange-200 rounded-xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-            <div className="text-sm text-slate-800">
-              <span className="font-extrabold text-ukNavy">Latest Department Update: </span>
-              <span>{activeComplaint.officerNote}</span>
+            {/* Officer Action Note & Survey CTA */}
+            <div className="bg-orange-50/70 border border-orange-200 rounded-xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+              <div className="text-sm text-slate-800">
+                <span className="font-extrabold text-ukNavy">{t.grievanceExtra.latestUpdate} </span>
+                <span>{displayOfficerNote}</span>
+              </div>
+              <button
+                type="button"
+                onClick={() =>
+                  setActiveModal({ type: 'survey', complaintId: activeComplaint.id })
+                }
+                className="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-lg bg-ukSaffron hover:bg-ukSaffronLight text-white text-xs font-bold shrink-0"
+              >
+                <Star className="w-4 h-4 fill-white" aria-hidden="true" />
+                <span>{t.grievance.rateService}</span>
+              </button>
             </div>
-            <button
-              type="button"
-              onClick={() =>
-                setActiveModal({ type: 'survey', complaintId: activeComplaint.id })
-              }
-              className="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-lg bg-ukSaffron hover:bg-ukSaffronLight text-white text-xs font-bold shrink-0"
-            >
-              <Star className="w-4 h-4 fill-white" aria-hidden="true" />
-              <span>{t.grievance.rateService}</span>
-            </button>
           </div>
-        </div>
-      ) : (
+        );
+      })() : (
         <div className="bg-white rounded-xl border border-slate-200 p-8 text-center">
           <p className="text-sm font-semibold text-slate-600">
-            No complaint found matching <strong className="text-ukNavy">{trackedId}</strong>. Click one of the chips above to inspect a live complaint.
+            {t.grievanceExtra.notFoundPrefix} <strong className="text-ukNavy">{trackedId}</strong>.{' '}
+            {t.grievanceExtra.notFoundSuffix}
           </p>
         </div>
       )}

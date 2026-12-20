@@ -5,7 +5,7 @@ import { X, CheckCircle2, Star } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 
 export default function SurveyModal({ complaintId, onClose }) {
-  const { addSurvey } = useApp();
+  const { t, addSurvey } = useApp();
   const [rating, setRating] = useState(5);
   const [surveyComment, setSurveyComment] = useState('');
   const [surveySubmitted, setSurveySubmitted] = useState(false);
@@ -25,11 +25,11 @@ export default function SurveyModal({ complaintId, onClose }) {
   return (
     <div>
       <div className="bg-ukNavy text-white px-6 py-4 flex items-center justify-between rounded-t-2xl">
-        <h3 className="text-lg font-extrabold">Citizen Satisfaction Survey (1905)</h3>
+        <h3 className="text-lg font-extrabold">{t.surveyModal.title}</h3>
         <button
           type="button"
           onClick={onClose}
-          aria-label="Close modal"
+          aria-label={t.common.closeModal}
           className="p-1.5 rounded-lg hover:bg-white/10"
         >
           <X className="w-5 h-5" aria-hidden="true" />
@@ -40,23 +40,23 @@ export default function SurveyModal({ complaintId, onClose }) {
         {surveySubmitted ? (
           <div className="text-center py-6 space-y-3">
             <CheckCircle2 className="w-12 h-12 text-ukEmerald mx-auto" aria-hidden="true" />
-            <h4 className="text-lg font-extrabold text-ukNavy">Thank You for Your Feedback!</h4>
+            <h4 className="text-lg font-extrabold text-ukNavy">{t.surveyModal.thankYouTitle}</h4>
             <p className="text-sm text-slate-600">
-              Your {rating}-star rating has been recorded to improve Uttarakhand public service delivery.
+              {t.surveyModal.recordedPrefix} {rating}{t.surveyModal.recordedSuffix}
             </p>
             <button
               type="button"
               onClick={onClose}
               className="px-5 py-2 rounded-xl bg-ukNavy text-white text-sm font-bold"
             >
-              Done
+              {t.surveyModal.doneBtn}
             </button>
           </div>
         ) : (
           <form onSubmit={handleSubmit} className="space-y-5">
             <p className="text-sm text-slate-600">
-              How satisfied are you with the resolution speed and citizen portal experience
-              {complaintId ? ` for ${complaintId}` : ''}?
+              {t.surveyModal.promptPrefix}
+              {complaintId ? ` (${t.surveyModal.promptFor} ${complaintId})` : ''}?
             </p>
             <div className="flex items-center justify-center gap-2 py-2">
               {[1, 2, 3, 4, 5].map((num) => (
@@ -64,7 +64,7 @@ export default function SurveyModal({ complaintId, onClose }) {
                   key={num}
                   type="button"
                   onClick={() => setRating(num)}
-                  aria-label={`Rate ${num} out of 5 stars`}
+                  aria-label={`${t.surveyModal.rateLabel} ${num} ${t.surveyModal.outOfFive}`}
                   className="p-1.5 transition-transform hover:scale-110"
                 >
                   <Star
@@ -78,14 +78,14 @@ export default function SurveyModal({ complaintId, onClose }) {
             </div>
             <div>
               <label htmlFor="survey-comment" className="block text-sm font-bold text-ukNavy mb-1">
-                Suggestions (Optional)
+                {t.surveyModal.commentLabel}
               </label>
               <textarea
                 id="survey-comment"
                 rows={3}
                 value={surveyComment}
                 onChange={(e) => setSurveyComment(e.target.value)}
-                placeholder="Share how we can make SUGAM 1905 even better..."
+                placeholder={t.surveyModal.commentPlaceholder}
                 className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:border-ukSaffron focus:outline-none"
               />
             </div>
@@ -93,7 +93,9 @@ export default function SurveyModal({ complaintId, onClose }) {
               type="submit"
               className="w-full py-3 rounded-xl bg-ukSaffron hover:bg-ukSaffronLight text-white font-bold text-sm"
             >
-              Submit {rating}-Star Feedback
+              {t.surveyModal.submitPrefix ? `${t.surveyModal.submitPrefix} ` : ''}
+              {rating}
+              {t.surveyModal.submitSuffix}
             </button>
           </form>
         )}
