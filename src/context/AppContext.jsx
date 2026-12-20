@@ -1,11 +1,22 @@
+// Shared app state: language, accessibility settings, search/filter, complaints, surveys, login, and active modal.
+
 import React, { createContext, useContext, useState, useEffect } from 'react';
 import { TRANSLATIONS } from '../data/translations';
-import { INITIAL_COMPLAINTS } from '../data/services';
+import { INITIAL_COMPLAINTS } from '../data/complaints';
 
 const AppContext = createContext(null);
 
 const STORAGE_KEY_COMPLAINTS = 'sugam_1905_complaints_v1';
 const STORAGE_KEY_SURVEYS = 'sugam_1905_surveys_v1';
+
+// Regional UI keys use Devanagari script; map them to 'hi' so screen readers pick a Devanagari voice cleanly.
+const HTML_LANG_MAP = {
+  en: 'en',
+  hi: 'hi',
+  gar: 'hi',
+  kum: 'hi',
+  jau: 'hi',
+};
 
 export function AppProvider({ children }) {
   const [lang, setLang] = useState('en');
@@ -17,9 +28,8 @@ export function AppProvider({ children }) {
   const [trackedId, setTrackedId] = useState('UK-1905-2026-1001');
   const [user, setUser] = useState(null); // { role: 'citizen' | 'officer', name, identifier }
 
-  // Active modals
+  // Active modal object (or null when closed). See ModalContainer.jsx for all supported `type` values.
   const [activeModal, setActiveModal] = useState(null);
-  // Possible values: null | { type: 'login' } | { type: 'whatsapp' } | { type: 'certificate', tab: 'verify' | 'download' } | { type: 'manual', tab: 'manual' | 'cpgrams' } | { type: 'survey', complaintId?: string } | { type: 'info', page: 'about' | 'govOrder' | 'privacy' | 'contact' } | { type: 'service', service: object }
 
   // Persistent complaints in localStorage
   const [complaints, setComplaints] = useState(() => {
@@ -45,6 +55,11 @@ export function AppProvider({ children }) {
     }
     return [];
   });
+
+  // Sync <html lang="..."> when switching languages
+  useEffect(() => {
+    document.documentElement.lang = HTML_LANG_MAP[lang] || 'en';
+  }, [lang]);
 
   // Sync High Contrast class to <html>
   useEffect(() => {

@@ -1,0 +1,106 @@
+// Demo login popup for testing Citizen and Officer (L1–L4) session states.
+
+import React, { useState } from 'react';
+import { X, User, Briefcase } from 'lucide-react';
+import { useApp } from '../../context/AppContext';
+
+export default function LoginModal({ onClose }) {
+  const { setUser } = useApp();
+  const [loginRole, setLoginRole] = useState('citizen');
+  const [loginName, setLoginName] = useState('');
+  const [loginIdentifier, setLoginIdentifier] = useState('');
+
+  const handleSubmit = (e) => {
+    e.preventDefault();
+    const displayName =
+      loginName.trim() || (loginRole === 'officer' ? 'SDM Uttarkashi' : 'Harshit Raj');
+    const identifier =
+      loginIdentifier.trim() || (loginRole === 'officer' ? 'UK-OFF-1905' : '9876543210');
+    setUser({ role: loginRole, name: displayName, identifier });
+    onClose();
+  };
+
+  return (
+    <div>
+      <div className="bg-ukNavy text-white px-6 py-4 flex items-center justify-between rounded-t-2xl">
+        <h3 className="text-lg font-extrabold">SUGAM 1905 — Unified Portal Login</h3>
+        <button
+          type="button"
+          onClick={onClose}
+          aria-label="Close modal"
+          className="p-1.5 rounded-lg hover:bg-white/10"
+        >
+          <X className="w-5 h-5" aria-hidden="true" />
+        </button>
+      </div>
+
+      <form onSubmit={handleSubmit} className="p-6 space-y-5">
+        <div className="grid grid-cols-2 gap-3">
+          <button
+            type="button"
+            onClick={() => setLoginRole('citizen')}
+            className={`flex items-center justify-center gap-2 py-3 rounded-xl border-2 text-sm font-bold transition-all ${
+              loginRole === 'citizen'
+                ? 'border-ukSaffron bg-orange-50 text-ukSaffron'
+                : 'border-slate-200 text-slate-600'
+            }`}
+          >
+            <User className="w-4 h-4" aria-hidden="true" />
+            <span>Citizen Login</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setLoginRole('officer')}
+            className={`flex items-center justify-center gap-2 py-3 rounded-xl border-2 text-sm font-bold transition-all ${
+              loginRole === 'officer'
+                ? 'border-ukNavy bg-slate-100 text-ukNavy'
+                : 'border-slate-200 text-slate-600'
+            }`}
+          >
+            <Briefcase className="w-4 h-4" aria-hidden="true" />
+            <span>Officer / L1–L4 Login</span>
+          </button>
+        </div>
+
+        <div>
+          <label htmlFor="login-name" className="block text-sm font-bold text-ukNavy mb-1">
+            Display Name (Demo)
+          </label>
+          <input
+            id="login-name"
+            type="text"
+            value={loginName}
+            onChange={(e) => setLoginName(e.target.value)}
+            placeholder={loginRole === 'officer' ? 'SDM Uttarkashi' : 'Harshit Raj'}
+            className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:border-ukSaffron focus:outline-none"
+          />
+        </div>
+
+        <div>
+          <label htmlFor="login-identifier" className="block text-sm font-bold text-ukNavy mb-1">
+            {loginRole === 'officer' ? 'Officer Nodal ID' : 'Registered Mobile Number'}
+          </label>
+          <input
+            id="login-identifier"
+            type="text"
+            value={loginIdentifier}
+            onChange={(e) => setLoginIdentifier(e.target.value)}
+            placeholder={loginRole === 'officer' ? 'UK-OFF-1905' : '9876543210'}
+            className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:border-ukSaffron focus:outline-none"
+          />
+        </div>
+
+        <div className="bg-slate-50 p-3 rounded-xl border border-slate-200 text-xs text-slate-600">
+          Demo Mode: Leave fields blank or enter any name to test instant Citizen / Officer session state.
+        </div>
+
+        <button
+          type="submit"
+          className="w-full py-3 rounded-xl bg-ukSaffron hover:bg-ukSaffronLight text-white font-bold text-sm shadow-md"
+        >
+          Sign In to SUGAM 1905
+        </button>
+      </form>
+    </div>
+  );
+}

@@ -1,4 +1,6 @@
-import React from 'react';
+// Top hero banner: headline, instant search dropdown, 5 quick-action buttons, CM profile card, and WhatsApp QR card.
+
+import React, { useEffect, useRef, useState } from 'react';
 import {
   Search,
   FilePlus2,
@@ -12,76 +14,10 @@ import {
   X,
   ExternalLink,
 } from 'lucide-react';
-import { useApp } from '../context/AppContext';
-import { SERVICES } from '../data/services';
-import cmPhoto from '../assets/cm-dhami.jpg';
-
-function DignitaryPortraitSVG() {
-  return (
-    <svg
-      viewBox="0 0 120 120"
-      className="w-24 h-24 shrink-0 rounded-xl border-2 border-ukSaffron/40 bg-gradient-to-br from-orange-50 to-slate-100 shadow-inner"
-      role="img"
-      aria-label="Official Portrait Emblem for Hon'ble Chief Minister of Uttarakhand"
-    >
-      <rect width="120" height="120" rx="10" fill="#FFF7ED" />
-      <circle cx="60" cy="60" r="48" fill="none" stroke="#F47920" strokeWidth="1.5" strokeDasharray="4 3" />
-      {/* Stylized dignified silhouette with traditional Pahadi cap motif */}
-      <path d="M40 37 C45 27, 75 27, 80 37 L78 44 L42 44 Z" fill="#0F2942" />
-      <rect x="42" y="38" width="36" height="4" fill="#E65100" />
-      <circle cx="60" cy="54" r="15" fill="#1E3A5F" />
-      <path d="M30 105 C32 82, 44 74, 60 74 C76 74, 88 82, 90 105 Z" fill="#0F2942" />
-      <path d="M52 74 L60 90 L68 74" fill="none" stroke="#F47920" strokeWidth="3" strokeLinecap="round" />
-    </svg>
-  );
-}
-
-export function WhatsAppQRSVG({ size = 'w-20 h-20' }) {
-  return (
-    <svg
-      viewBox="0 0 100 100"
-      className={`${size} bg-white p-1.5 rounded-lg border border-slate-300 shrink-0`}
-      role="img"
-      aria-label="WhatsApp 1905 QR Code"
-    >
-      <rect width="100" height="100" fill="#FFFFFF" />
-      {/* Top-left finder */}
-      <rect x="6" y="6" width="24" height="24" fill="none" stroke="#0F2942" strokeWidth="5" />
-      <rect x="13" y="13" width="10" height="10" fill="#0F2942" />
-      {/* Top-right finder */}
-      <rect x="70" y="6" width="24" height="24" fill="none" stroke="#0F2942" strokeWidth="5" />
-      <rect x="77" y="13" width="10" height="10" fill="#0F2942" />
-      {/* Bottom-left finder */}
-      <rect x="6" y="70" width="24" height="24" fill="none" stroke="#0F2942" strokeWidth="5" />
-      <rect x="13" y="77" width="10" height="10" fill="#0F2942" />
-      {/* Data matrix pattern */}
-      <rect x="38" y="8" width="6" height="6" fill="#0F2942" />
-      <rect x="50" y="8" width="6" height="12" fill="#0F2942" />
-      <rect x="38" y="20" width="12" height="6" fill="#0F2942" />
-      <rect x="58" y="22" width="6" height="10" fill="#0F2942" />
-      <rect x="8" y="38" width="12" height="6" fill="#0F2942" />
-      <rect x="24" y="42" width="8" height="8" fill="#0F2942" />
-      <rect x="8" y="52" width="8" height="10" fill="#0F2942" />
-      <rect x="22" y="56" width="10" height="6" fill="#0F2942" />
-      {/* Center 1905 emerald emblem */}
-      <rect x="38" y="38" width="24" height="24" rx="4" fill="#047857" />
-      <text x="50" y="53" textAnchor="middle" fill="#FFFFFF" fontSize="9" fontWeight="bold" fontFamily="sans-serif">
-        1905
-      </text>
-      {/* Right & bottom data */}
-      <rect x="68" y="38" width="8" height="8" fill="#0F2942" />
-      <rect x="82" y="38" width="10" height="6" fill="#0F2942" />
-      <rect x="70" y="52" width="14" height="6" fill="#0F2942" />
-      <rect x="88" y="50" width="6" height="14" fill="#0F2942" />
-      <rect x="38" y="70" width="8" height="8" fill="#0F2942" />
-      <rect x="52" y="70" width="10" height="6" fill="#0F2942" />
-      <rect x="40" y="84" width="14" height="8" fill="#0F2942" />
-      <rect x="60" y="80" width="8" height="12" fill="#0F2942" />
-      <rect x="74" y="72" width="10" height="10" fill="#0F2942" />
-      <rect x="86" y="84" width="8" height="8" fill="#0F2942" />
-    </svg>
-  );
-}
+import { useApp } from '../../context/AppContext';
+import { SERVICES } from '../../data/services';
+import cmPhoto from '../../assets/cm-dhami.jpg';
+import WhatsAppQR from '../common/WhatsAppQR';
 
 export default function Hero() {
   const {
@@ -94,22 +30,50 @@ export default function Hero() {
     scrollToSection,
   } = useApp();
 
-  const matchingServices = searchQuery.trim()
-    ? SERVICES.filter((s) => {
-        const q = searchQuery.toLowerCase();
-        return (
-          s.name.toLowerCase().includes(q) ||
-          s.hindiName.toLowerCase().includes(q) ||
-          s.shortDesc.toLowerCase().includes(q) ||
-          s.department.toLowerCase().includes(q)
-        );
-      })
+  const [isDropdownOpen, setIsDropdownOpen] = useState(false);
+  const searchBoxRef = useRef(null);
+
+  // Close the instant-search dropdown when clicking outside or pressing Escape
+  useEffect(() => {
+    if (!isDropdownOpen) return undefined;
+
+    const handleClickOutside = (e) => {
+      if (searchBoxRef.current && !searchBoxRef.current.contains(e.target)) {
+        setIsDropdownOpen(false);
+      }
+    };
+    const handleKeyDown = (e) => {
+      if (e.key === 'Escape') setIsDropdownOpen(false);
+    };
+
+    document.addEventListener('mousedown', handleClickOutside);
+    document.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', handleClickOutside);
+      document.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [isDropdownOpen]);
+
+  const trimmedQuery = searchQuery.trim().toLowerCase();
+  const matchingServices = trimmedQuery
+    ? SERVICES.filter((s) => (
+        s.name.toLowerCase().includes(trimmedQuery) ||
+        s.hindiName.toLowerCase().includes(trimmedQuery) ||
+        s.shortDesc.toLowerCase().includes(trimmedQuery) ||
+        s.department.toLowerCase().includes(trimmedQuery)
+      ))
     : [];
 
   const handleSearchSubmit = (e) => {
     e.preventDefault();
+    setIsDropdownOpen(false);
     setActivePillar('all');
     scrollToSection('services-section');
+  };
+
+  const openServiceModal = (service) => {
+    setIsDropdownOpen(false);
+    setActiveModal({ type: 'service', service });
   };
 
   return (
@@ -132,9 +96,12 @@ export default function Hero() {
               <span>{t.hero.tagline}</span>
             </p>
 
-            {/* Live Search Bar */}
-            <div className="relative">
-              <form onSubmit={handleSearchSubmit} className="flex items-stretch shadow-md rounded-xl overflow-hidden border-2 border-ukNavy/20 focus-within:border-ukSaffron bg-white">
+            {/* Live Search Bar & Instant Dropdown */}
+            <div className="relative" ref={searchBoxRef}>
+              <form
+                onSubmit={handleSearchSubmit}
+                className="flex items-stretch shadow-md rounded-xl overflow-hidden border-2 border-ukNavy/20 focus-within:border-ukSaffron bg-white"
+              >
                 <div className="flex items-center pl-4 text-slate-400">
                   <Search className="w-5 h-5" aria-hidden="true" />
                 </div>
@@ -145,9 +112,11 @@ export default function Hero() {
                   id="hero-service-search"
                   type="text"
                   value={searchQuery}
+                  onFocus={() => setIsDropdownOpen(true)}
                   onChange={(e) => {
                     setSearchQuery(e.target.value);
                     setActivePillar('all');
+                    setIsDropdownOpen(true);
                   }}
                   placeholder={t.hero.searchPlaceholder}
                   className="w-full px-3 py-3.5 text-sm sm:text-base text-slate-900 placeholder:text-slate-400 focus:outline-none bg-white"
@@ -155,7 +124,10 @@ export default function Hero() {
                 {searchQuery && (
                   <button
                     type="button"
-                    onClick={() => setSearchQuery('')}
+                    onClick={() => {
+                      setSearchQuery('');
+                      setIsDropdownOpen(false);
+                    }}
                     aria-label="Clear search"
                     className="px-2 text-slate-400 hover:text-slate-700"
                   >
@@ -170,8 +142,7 @@ export default function Hero() {
                 </button>
               </form>
 
-              {/* Live Instant Results Dropdown */}
-              {searchQuery.trim() !== '' && (
+              {isDropdownOpen && trimmedQuery !== '' && (
                 <div className="absolute left-0 right-0 mt-1.5 bg-white border border-slate-200 rounded-xl shadow-xl z-30 max-h-72 overflow-y-auto divide-y divide-slate-100">
                   {matchingServices.length > 0 ? (
                     matchingServices.map((svc) => (
@@ -181,7 +152,7 @@ export default function Hero() {
                       >
                         <button
                           type="button"
-                          onClick={() => setActiveModal({ type: 'service', service: svc })}
+                          onClick={() => openServiceModal(svc)}
                           className="flex-1 text-left min-w-0"
                         >
                           <p className="text-sm font-bold text-ukNavy group-hover:text-ukSaffron transition-colors truncate">
@@ -197,17 +168,17 @@ export default function Hero() {
                               href={svc.portalUrl}
                               target="_blank"
                               rel="noopener noreferrer"
-                              onClick={(e) => e.stopPropagation()}
+                              onClick={() => setIsDropdownOpen(false)}
                               title={`Open ${svc.name} official portal`}
                               className="text-[11px] font-semibold text-ukNavy hover:text-ukSaffron bg-slate-100 hover:bg-orange-100 border border-slate-200 hover:border-orange-300 px-2 py-1 rounded-md transition-all inline-flex items-center gap-1"
                             >
                               <span>Official Site</span>
-                              <ExternalLink className="w-3 h-3 text-ukSaffron" />
+                              <ExternalLink className="w-3 h-3 text-ukSaffron" aria-hidden="true" />
                             </a>
                           )}
                           <button
                             type="button"
-                            onClick={() => setActiveModal({ type: 'service', service: svc })}
+                            onClick={() => openServiceModal(svc)}
                             className="text-xs font-semibold text-ukSaffron hover:underline"
                           >
                             View →
@@ -282,7 +253,6 @@ export default function Hero() {
 
           {/* Right Column: Official CM Card + WhatsApp 1905 QR Connect */}
           <div className="lg:col-span-5 space-y-4">
-            {/* Respectful Official CM Card */}
             <div className="bg-white rounded-2xl border-2 border-orange-200 shadow-md p-5 flex items-center gap-4">
               <img
                 src={cmPhoto}
@@ -301,13 +271,12 @@ export default function Hero() {
               </div>
             </div>
 
-            {/* WhatsApp 1905 Direct Connect Card */}
             <button
               type="button"
               onClick={() => setActiveModal({ type: 'whatsapp' })}
               className="w-full text-left bg-emerald-50 hover:bg-emerald-100/80 border-2 border-emerald-300 rounded-2xl p-4 shadow-sm flex items-center gap-4 transition-all group"
             >
-              <WhatsAppQRSVG size="w-20 h-20" />
+              <WhatsAppQR size="w-20 h-20" />
               <div className="flex-1 min-w-0">
                 <div className="inline-flex items-center gap-1.5 text-xs font-extrabold text-ukEmerald uppercase tracking-wide mb-1">
                   <MessageCircle className="w-4 h-4 fill-emerald-600 text-white" aria-hidden="true" />

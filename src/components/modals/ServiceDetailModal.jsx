@@ -1,0 +1,123 @@
+// Popup shown when clicking any of the 15 service cards or search results (purpose, documents, SLA, official link).
+
+import React from 'react';
+import { X, ShieldCheck, CheckCircle2, ExternalLink } from 'lucide-react';
+import { useApp } from '../../context/AppContext';
+
+export default function ServiceDetailModal({ service, onClose }) {
+  const { setActiveModal, setGrievanceTab, scrollToSection } = useApp();
+
+  return (
+    <div>
+      {/* Header */}
+      <div className="bg-ukNavy text-white px-6 py-4 flex items-start justify-between gap-4 rounded-t-2xl">
+        <div>
+          <span className="text-xs font-bold uppercase tracking-wider text-ukSaffronLight">
+            {service.department}
+          </span>
+          <h3 className="text-xl font-extrabold mt-0.5">{service.name}</h3>
+          <p className="text-xs text-slate-300">{service.hindiName}</p>
+        </div>
+        <button
+          type="button"
+          onClick={onClose}
+          aria-label="Close modal"
+          className="p-1.5 rounded-lg hover:bg-white/10"
+        >
+          <X className="w-5 h-5" aria-hidden="true" />
+        </button>
+      </div>
+
+      {/* Body */}
+      <div className="p-6 space-y-5">
+        <div>
+          <h4 className="text-xs font-extrabold uppercase tracking-wider text-slate-500 mb-1">
+            Service Purpose &amp; Scope
+          </h4>
+          <p className="text-sm text-slate-700 leading-relaxed">{service.purpose}</p>
+        </div>
+
+        {/* Affidavit Status Callout */}
+        <div className="p-4 rounded-xl bg-emerald-50 border border-emerald-200 flex items-start gap-3">
+          <ShieldCheck className="w-5 h-5 text-ukEmerald shrink-0 mt-0.5" aria-hidden="true" />
+          <div className="text-sm text-emerald-950">
+            <strong className="block">No Mandatory Affidavit Required</strong>
+            <span>{service.affidavitNote}</span>
+          </div>
+        </div>
+
+        {/* Required Documents Upfront */}
+        <div>
+          <h4 className="text-xs font-extrabold uppercase tracking-wider text-slate-500 mb-2">
+            Required Documents (Upfront Checklist)
+          </h4>
+          <ul className="space-y-2">
+            {service.documents.map((doc, idx) => (
+              <li key={idx} className="flex items-start gap-2 text-sm text-slate-700">
+                <CheckCircle2 className="w-4 h-4 text-ukSaffron shrink-0 mt-0.5" aria-hidden="true" />
+                <span>{doc}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+
+        {/* Expected SLA & Official Domain Flex Box */}
+        <div className="text-xs text-slate-500 flex flex-wrap items-center justify-between gap-2 bg-slate-50 p-3 rounded-xl border border-slate-200">
+          <span>
+            <strong>Expected SLA:</strong> {service.sla}
+          </span>
+          <span className="flex items-center gap-1.5 flex-wrap">
+            <strong>Official Domain:</strong>{' '}
+            <a
+              href={service.portalUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="text-ukNavy hover:text-ukSaffron font-bold underline inline-flex items-center gap-1 transition-colors"
+              title={`Open ${service.name} official site in a new tab`}
+            >
+              <span className="break-all">{service.portalUrl}</span>
+              <ExternalLink className="w-3.5 h-3.5 text-ukSaffron shrink-0" aria-hidden="true" />
+            </a>
+          </span>
+        </div>
+
+        {/* Action Buttons Footer */}
+        <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-slate-100">
+          <a
+            href={service.portalUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-ukNavy hover:bg-ukNavyDark text-white text-sm font-bold shadow-sm transition-all"
+          >
+            <span>Visit Official Portal</span>
+            <ExternalLink className="w-4 h-4 text-ukSaffronLight" aria-hidden="true" />
+          </a>
+
+          <div className="flex flex-wrap items-center gap-3">
+            {service.supportsCertVerify && (
+              <button
+                type="button"
+                onClick={() => setActiveModal({ type: 'certificate', tab: 'verify' })}
+                className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl border border-ukEmerald text-ukEmerald hover:bg-emerald-50 text-sm font-bold transition-colors"
+              >
+                <ShieldCheck className="w-4 h-4" aria-hidden="true" />
+                <span>Verify Certificate</span>
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => {
+                onClose();
+                setGrievanceTab('register');
+                scrollToSection('grievance-section');
+              }}
+              className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-xl bg-ukSaffron hover:bg-ukSaffronLight text-white text-sm font-bold transition-colors"
+            >
+              <span>File Service Grievance / Request</span>
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}

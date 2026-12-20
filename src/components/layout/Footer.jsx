@@ -1,6 +1,8 @@
+// Site footer: official address, clickable phone/email links, quick links, and survey button.
+
 import React from 'react';
 import { MapPin, PhoneCall, Mail, Star, ShieldCheck } from 'lucide-react';
-import { useApp } from '../context/AppContext';
+import { useApp } from '../../context/AppContext';
 
 export default function Footer() {
   const { setActiveModal, setGrievanceTab, setActivePillar, scrollToSection } = useApp();
@@ -9,7 +11,7 @@ export default function Footer() {
     <footer className="bg-ukNavyDark text-slate-200 border-t-4 border-ukSaffron">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10">
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-8">
-          {/* Column 1: Official Address */}
+          {/* Column 1: Official Address & Clickable Contacts */}
           <div className="space-y-3">
             <h3 className="text-base font-extrabold text-white">
               SUGAM 1905 (सुगम 1905)
@@ -22,11 +24,21 @@ export default function Footer() {
             </p>
             <p className="text-xs text-slate-300 flex items-center gap-2">
               <PhoneCall className="w-4 h-4 text-ukSaffronLight shrink-0" aria-hidden="true" />
-              <span>Toll-Free CM Helpline: <strong className="text-white">1905</strong></span>
+              <span>
+                Toll-Free CM Helpline:{' '}
+                <a href="tel:1905" className="font-bold text-white underline hover:text-ukSaffronLight">
+                  1905
+                </a>
+              </span>
             </p>
             <p className="text-xs text-slate-300 flex items-center gap-2">
               <Mail className="w-4 h-4 text-ukSaffronLight shrink-0" aria-hidden="true" />
-              <span>cmhelpline-uk@gov.in</span>
+              <a
+                href="mailto:cmhelpline-uk@gov.in"
+                className="underline hover:text-ukSaffronLight transition-colors"
+              >
+                cmhelpline-uk@gov.in
+              </a>
             </p>
           </div>
 

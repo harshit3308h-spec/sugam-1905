@@ -1,7 +1,9 @@
+// Top utility strip: skip-to-content link, High Contrast toggle, font scaling, language switcher, and login button.
+
 import React from 'react';
 import { Contrast, Globe, LogIn, LogOut, UserCheck } from 'lucide-react';
-import { useApp } from '../context/AppContext';
-import { LANGUAGES } from '../data/translations';
+import { useApp } from '../../context/AppContext';
+import { LANGUAGES } from '../../data/translations';
 
 export default function AccessibilityBar() {
   const {

@@ -1,3 +1,5 @@
+// Citizen-intent pillar filter tabs and the grid of 15 Uttarakhand state service cards.
+
 import React from 'react';
 import {
   FileCheck2,
@@ -10,8 +12,8 @@ import {
   ArrowRight,
   Layers,
 } from 'lucide-react';
-import { useApp } from '../context/AppContext';
-import { PILLARS, SERVICES } from '../data/services';
+import { useApp } from '../../context/AppContext';
+import { PILLARS, SERVICES } from '../../data/services';
 
 const ICON_MAP = {
   FileCheck2,
@@ -86,7 +88,7 @@ export default function ServicesSection() {
             }`}
           >
             <Layers className="w-4 h-4" aria-hidden="true" />
-            <span>{t.pillars.all} (15)</span>
+            <span>{t.pillars.all} ({SERVICES.length})</span>
           </button>
 
           {PILLARS.map((pillar) => {
