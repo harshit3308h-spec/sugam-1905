@@ -28,6 +28,7 @@ export default function Hero() {
     setActivePillar,
     setGrievanceTab,
     setActiveModal,
+    navigateTo,
     scrollToSection,
   } = useApp();
 
@@ -70,8 +71,7 @@ export default function Hero() {
   const handleSearchSubmit = (e) => {
     e.preventDefault();
     setIsDropdownOpen(false);
-    setActivePillar('all');
-    scrollToSection('services-section');
+    navigateTo('portals', { pillar: 'all' });
   };
 
   const openServiceModal = (service) => {
@@ -235,10 +235,7 @@ export default function Hero() {
 
               <button
                 type="button"
-                onClick={() => {
-                  setActivePillar('all');
-                  scrollToSection('services-section');
-                }}
+                onClick={() => navigateTo('portals', { pillar: 'all' })}
                 className="flex flex-col items-center justify-center gap-1.5 p-3 rounded-xl bg-white hover:bg-orange-50 text-ukNavy border border-slate-300 hover:border-ukSaffron font-bold text-xs text-center shadow-sm transition-all"
               >
                 <Compass className="w-5 h-5 text-ukSaffron" aria-hidden="true" />

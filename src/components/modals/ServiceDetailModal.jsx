@@ -6,7 +6,7 @@ import { useApp } from '../../context/AppContext';
 import { getLocalizedService } from '../../data/services';
 
 export default function ServiceDetailModal({ service, onClose }) {
-  const { t, isDevanagari, setActiveModal, setGrievanceTab, scrollToSection } = useApp();
+  const { t, isDevanagari, setActiveModal, setGrievanceTab, navigateTo } = useApp();
   const localized = getLocalizedService(service, isDevanagari);
 
   return (
@@ -117,7 +117,7 @@ export default function ServiceDetailModal({ service, onClose }) {
               onClick={() => {
                 onClose();
                 setGrievanceTab('register');
-                scrollToSection('grievance-section');
+                navigateTo('home', { scrollTo: 'grievance-section' });
               }}
               className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-xl bg-ukSaffron hover:bg-ukSaffronDark text-white text-sm font-bold transition-colors"
             >

@@ -1,4 +1,5 @@
-// Citizen-intent pillar filter tabs and the grid of 15 Uttarakhand state service cards.
+// Dedicated Essential Government Portals page (#portals):
+// Holds all 15 official Uttarakhand portals with back button, search bar, pillar tabs, and direct links.
 
 import React from 'react';
 import {
@@ -10,7 +11,11 @@ import {
   CheckCircle2,
   Clock,
   ArrowRight,
+  ArrowLeft,
   Layers,
+  Search,
+  X,
+  ExternalLink,
 } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import { PILLARS, SERVICES, getLocalizedService } from '../../data/services';
@@ -32,6 +37,7 @@ export default function ServicesSection() {
     activePillar,
     setActivePillar,
     setActiveModal,
+    navigateTo,
   } = useApp();
 
   const filteredServices = SERVICES.filter((service) => {
@@ -49,14 +55,24 @@ export default function ServicesSection() {
   });
 
   return (
-    <section id="services-section" className="py-12 bg-slate-50 border-b border-slate-200">
+    <section id="services-section" className="py-10 bg-slate-50 border-b border-slate-200 min-h-[65vh]">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        {/* Section Heading */}
+        {/* Back Navigation */}
+        <button
+          type="button"
+          onClick={() => navigateTo('home')}
+          className="inline-flex items-center gap-1.5 mb-5 px-3.5 py-2 rounded-lg bg-white border border-slate-300 hover:border-ukSaffron text-ukNavy hover:text-ukSaffron text-xs font-bold shadow-sm transition-colors"
+        >
+          <ArrowLeft className="w-4 h-4" aria-hidden="true" />
+          <span>{t.infoModal.backToHome}</span>
+        </button>
+
+        {/* Page Heading & Counter */}
         <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-6">
           <div>
-            <h2 className="text-2xl sm:text-3xl font-extrabold text-ukNavy tracking-tight">
+            <h1 className="text-2xl sm:text-3xl font-extrabold text-ukNavy tracking-tight">
               {t.pillars.sectionTitle}
-            </h2>
+            </h1>
             <p className="text-sm sm:text-base text-slate-600 mt-1 max-w-3xl">
               {t.pillars.sectionSub}
             </p>
@@ -72,6 +88,36 @@ export default function ServicesSection() {
                 className="ml-2 px-2.5 py-1 rounded bg-orange-100 text-ukSaffron hover:bg-orange-200 font-bold"
               >
                 {t.pillars.clearSearch}
+              </button>
+            )}
+          </div>
+        </div>
+
+        {/* Inline Portals Search Bar */}
+        <div className="relative max-w-2xl mb-6">
+          <div className="flex items-stretch rounded-xl overflow-hidden border-2 border-slate-300 focus-within:border-ukSaffron bg-white shadow-sm">
+            <div className="flex items-center pl-4 text-slate-600">
+              <Search className="w-5 h-5" aria-hidden="true" />
+            </div>
+            <label htmlFor="portals-search-input" className="sr-only">
+              {t.infoModal.portalsSearchPlaceholder}
+            </label>
+            <input
+              id="portals-search-input"
+              type="text"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder={t.infoModal.portalsSearchPlaceholder}
+              className="w-full px-3 py-3 text-sm text-slate-900 placeholder:text-slate-600 focus:outline-none bg-white"
+            />
+            {searchQuery && (
+              <button
+                type="button"
+                onClick={() => setSearchQuery('')}
+                aria-label={t.common.clearSearch}
+                className="px-3 text-slate-600 hover:text-slate-900"
+              >
+                <X className="w-4 h-4" aria-hidden="true" />
               </button>
             )}
           </div>
@@ -150,78 +196,91 @@ export default function ServicesSection() {
           role="tabpanel"
           aria-labelledby={`pillar-tab-${activePillar}`}
         >
-        {filteredServices.length === 0 ? (
-          <div className="bg-white rounded-2xl border border-slate-200 p-10 text-center">
-            <p className="text-slate-600 font-semibold">{t.pillars.noResults}</p>
-            <button
-              type="button"
-              onClick={() => {
-                setSearchQuery('');
-                setActivePillar('all');
-              }}
-              className="mt-4 px-4 py-2 rounded-lg bg-ukSaffron text-white text-sm font-bold hover:bg-ukSaffronDark"
-            >
-              {t.pillars.clearSearch}
-            </button>
-          </div>
-        ) : (
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
-            {filteredServices.map((service) => {
-              const pillarObj = PILLARS.find((p) => p.id === service.pillar);
-              const PillarIcon = ICON_MAP[pillarObj?.icon || 'FileCheck2'];
-              const localized = getLocalizedService(service, isDevanagari);
-              return (
-                <article
-                  key={service.id}
-                  onClick={() => setActiveModal({ type: 'service', service })}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter' || e.key === ' ') {
-                      e.preventDefault();
-                      setActiveModal({ type: 'service', service });
-                    }
-                  }}
-                  tabIndex={0}
-                  role="button"
-                  className="bg-white rounded-2xl border border-slate-200 hover:border-ukSaffron hover:shadow-lg p-5 flex flex-col justify-between transition-all cursor-pointer group"
-                >
-                  <div>
-                    <div className="flex items-start justify-between gap-2 mb-3">
-                      <span
-                        className={`inline-flex items-center gap-1.5 text-[11px] font-bold px-2.5 py-1 rounded-lg border ${pillarObj?.accent}`}
-                      >
-                        <PillarIcon className="w-3.5 h-3.5" aria-hidden="true" />
-                        <span>{t.pillars[service.pillar]}</span>
-                      </span>
-                      {service.noAffidavit && (
-                        <span className="inline-flex items-center gap-1 text-[11px] font-bold px-2 py-1 rounded-lg bg-emerald-50 text-ukEmerald border border-emerald-200 shrink-0">
-                          <CheckCircle2 className="w-3.5 h-3.5" aria-hidden="true" />
-                          <span>{t.pillars.noAffidavitBadge}</span>
+          {filteredServices.length === 0 ? (
+            <div className="bg-white rounded-2xl border border-slate-200 p-10 text-center">
+              <p className="text-slate-600 font-semibold">{t.pillars.noResults}</p>
+              <button
+                type="button"
+                onClick={() => {
+                  setSearchQuery('');
+                  setActivePillar('all');
+                }}
+                className="mt-4 px-4 py-2 rounded-lg bg-ukSaffron text-white text-sm font-bold hover:bg-ukSaffronDark"
+              >
+                {t.pillars.clearSearch}
+              </button>
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+              {filteredServices.map((service) => {
+                const pillarObj = PILLARS.find((p) => p.id === service.pillar);
+                const PillarIcon = ICON_MAP[pillarObj?.icon || 'FileCheck2'];
+                const localized = getLocalizedService(service, isDevanagari);
+                return (
+                  <article
+                    key={service.id}
+                    className="bg-white rounded-2xl border border-slate-200 hover:border-ukSaffron hover:shadow-lg p-5 flex flex-col justify-between transition-all group"
+                  >
+                    <div>
+                      <div className="flex items-start justify-between gap-2 mb-3">
+                        <span
+                          className={`inline-flex items-center gap-1.5 text-[11px] font-bold px-2.5 py-1 rounded-lg border ${pillarObj?.accent}`}
+                        >
+                          <PillarIcon className="w-3.5 h-3.5" aria-hidden="true" />
+                          <span>{t.pillars[service.pillar]}</span>
                         </span>
-                      )}
+                        {service.noAffidavit && (
+                          <span className="inline-flex items-center gap-1 text-[11px] font-bold px-2 py-1 rounded-lg bg-emerald-50 text-ukEmerald border border-emerald-200 shrink-0">
+                            <CheckCircle2 className="w-3.5 h-3.5" aria-hidden="true" />
+                            <span>{t.pillars.noAffidavitBadge}</span>
+                          </span>
+                        )}
+                      </div>
+
+                      <h2 className="text-lg font-extrabold text-ukNavy">
+                        <button
+                          type="button"
+                          onClick={() => setActiveModal({ type: 'service', service })}
+                          className="text-left group-hover:text-ukSaffron hover:underline transition-colors"
+                        >
+                          {localized.primaryName}
+                        </button>
+                      </h2>
+                      <p className="text-xs font-semibold text-slate-600 mb-2">{localized.secondaryName}</p>
+                      <p className="text-sm text-slate-600 leading-relaxed">{localized.shortDesc}</p>
                     </div>
 
-                    <h3 className="text-lg font-extrabold text-ukNavy group-hover:text-ukSaffron transition-colors">
-                      {localized.primaryName}
-                    </h3>
-                    <p className="text-xs font-semibold text-slate-500 mb-2">{localized.secondaryName}</p>
-                    <p className="text-sm text-slate-600 leading-relaxed">{localized.shortDesc}</p>
-                  </div>
-
-                  <div className="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between gap-2">
-                    <span className="inline-flex items-center gap-1 text-xs font-medium text-slate-500">
-                      <Clock className="w-3.5 h-3.5 text-ukSaffron" aria-hidden="true" />
-                      <span>{localized.sla}</span>
-                    </span>
-                    <span className="inline-flex items-center gap-1 text-xs font-bold text-ukSaffron group-hover:translate-x-0.5 transition-transform">
-                      <span>{t.pillars.viewDetails}</span>
-                      <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
-                    </span>
-                  </div>
-                </article>
-              );
-            })}
-          </div>
-        )}
+                    <div className="mt-4 pt-3 border-t border-slate-100 space-y-2.5">
+                      <span className="inline-flex items-center gap-1 text-xs font-medium text-slate-600">
+                        <Clock className="w-3.5 h-3.5 text-ukSaffron" aria-hidden="true" />
+                        <span>{localized.sla}</span>
+                      </span>
+                      <div className="flex items-center justify-between gap-2">
+                        <a
+                          href={service.portalUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex items-center gap-1 text-xs font-bold text-ukNavy hover:text-ukSaffron underline underline-offset-2"
+                        >
+                          <span>{t.common.officialSite}</span>
+                          <ExternalLink className="w-3.5 h-3.5 text-ukSaffron shrink-0" aria-hidden="true" />
+                          <span className="sr-only"> ({t.common.opensInNewTab})</span>
+                        </a>
+                        <button
+                          type="button"
+                          onClick={() => setActiveModal({ type: 'service', service })}
+                          className="inline-flex items-center gap-1 text-xs font-bold text-ukSaffron hover:text-ukSaffronDark hover:underline"
+                        >
+                          <span>{t.pillars.viewDetails}</span>
+                          <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
+                        </button>
+                      </div>
+                    </div>
+                  </article>
+                );
+              })}
+            </div>
+          )}
         </div>
       </div>
     </section>

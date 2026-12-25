@@ -1,6 +1,6 @@
 // Shared app state: language, accessibility settings, search/filter, complaints, surveys, login, and active modal.
 
-import React, { createContext, useContext, useState, useEffect } from 'react';
+import React, { createContext, useContext, useState, useEffect, useRef } from 'react';
 import { TRANSLATIONS } from '../data/translations';
 import { INITIAL_COMPLAINTS } from '../data/complaints';
 
@@ -27,6 +27,10 @@ export function AppProvider({ children }) {
   const [grievanceTab, setGrievanceTab] = useState('register'); // 'register' | 'track'
   const [trackedId, setTrackedId] = useState('UK-1905-2026-1001');
   const [user, setUser] = useState(null); // { role: 'citizen' | 'officer', name, identifier }
+  const [activePage, setActivePage] = useState(() => (
+    typeof window !== 'undefined' && window.location.hash === '#portals' ? 'portals' : 'home'
+  ));
+  const pendingScrollRef = useRef(null);
 
   // Active modal object (or null when closed). See ModalContainer.jsx for all supported `type` values.
   const [activeModal, setActiveModal] = useState(null);
@@ -109,10 +113,69 @@ export function AppProvider({ children }) {
     setSurveys((prev) => [surveyEntry, ...prev]);
   };
 
+  // Keep active page in sync with browser Back / Forward and #portals hash
+  useEffect(() => {
+    const syncFromHash = () => {
+      const hash = window.location.hash;
+      if (hash === '#portals') {
+        setActivePage('portals');
+      } else if (hash === '' || hash === '#' || hash === '#home' || hash === '#grievance-section') {
+        setActivePage('home');
+      }
+      // Leave `#main-content` skip link on whichever page is currently open
+    };
+    window.addEventListener('hashchange', syncFromHash);
+    window.addEventListener('popstate', syncFromHash);
+    return () => {
+      window.removeEventListener('hashchange', syncFromHash);
+      window.removeEventListener('popstate', syncFromHash);
+    };
+  }, []);
+
+  // Scroll to target section after switching back to the home page
+  useEffect(() => {
+    if (pendingScrollRef.current) {
+      const targetId = pendingScrollRef.current;
+      pendingScrollRef.current = null;
+      const el = document.getElementById(targetId);
+      if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+  }, [activePage]);
+
   const scrollToSection = (elementId) => {
     const el = document.getElementById(elementId);
     if (el) {
       el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+  };
+
+  // Switch between 'home' (complaint portal) and 'portals' (all 15 essential government links)
+  const navigateTo = (page, { pillar, scrollTo } = {}) => {
+    if (pillar) setActivePillar(pillar);
+
+    if (page === 'portals') {
+      if (window.location.hash !== '#portals') {
+        window.location.hash = 'portals';
+      }
+      setActivePage('portals');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      return;
+    }
+
+    if (window.location.hash === '#portals') {
+      window.history.pushState(null, '', window.location.pathname + window.location.search);
+    }
+
+    if (scrollTo) {
+      if (activePage === 'home') {
+        scrollToSection(scrollTo);
+      } else {
+        pendingScrollRef.current = scrollTo;
+        setActivePage('home');
+      }
+    } else {
+      setActivePage('home');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
     }
   };
 
@@ -146,6 +209,8 @@ export function AppProvider({ children }) {
         setUser,
         activeModal,
         setActiveModal,
+        activePage,
+        navigateTo,
         scrollToSection,
       }}
     >

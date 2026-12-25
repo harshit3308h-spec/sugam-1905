@@ -19,15 +19,14 @@ export default function Header() {
     t,
     setActiveModal,
     setGrievanceTab,
-    setActivePillar,
-    scrollToSection,
+    navigateTo,
   } = useApp();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   const handleNavClick = (action) => {
     setMobileMenuOpen(false);
     if (action === 'home') {
-      window.scrollTo({ top: 0, behavior: 'smooth' });
+      navigateTo('home');
     } else {
       setActiveModal({ type: 'info', page: action });
     }
@@ -37,17 +36,16 @@ export default function Header() {
     setMobileMenuOpen(false);
     if (action === 'register') {
       setGrievanceTab('register');
-      scrollToSection('grievance-section');
+      navigateTo('home', { scrollTo: 'grievance-section' });
     } else if (action === 'myComplaints') {
       setGrievanceTab('track');
-      scrollToSection('grievance-section');
+      navigateTo('home', { scrollTo: 'grievance-section' });
     } else if (action === 'cpgrams') {
       setActiveModal({ type: 'manual', tab: 'cpgrams' });
     } else if (action === 'manual') {
       setActiveModal({ type: 'manual', tab: 'manual' });
     } else if (action === 'apuniSarkar') {
-      setActivePillar('p1');
-      scrollToSection('services-section');
+      navigateTo('portals', { pillar: 'p1' });
     }
   };
 

@@ -5,7 +5,7 @@ import { X, BookOpen, Globe2, ExternalLink } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 
 export default function ManualModal({ activeTab = 'manual', onClose }) {
-  const { t, setActiveModal, setGrievanceTab, scrollToSection } = useApp();
+  const { t, setActiveModal, setGrievanceTab, navigateTo } = useApp();
 
   return (
     <div>
@@ -90,7 +90,7 @@ export default function ManualModal({ activeTab = 'manual', onClose }) {
                 onClick={() => {
                   onClose();
                   setGrievanceTab('register');
-                  scrollToSection('grievance-section');
+                  navigateTo('home', { scrollTo: 'grievance-section' });
                 }}
                 className="px-4 py-2 rounded-xl bg-ukSaffron text-white text-xs font-bold hover:bg-ukSaffronDark transition-all"
               >

@@ -43,6 +43,7 @@ const SHARED_UI_EN = {
     cpgramsLink: 'CPGRAMS Central Portal Bridge',
     privacyLink: 'Privacy Policy',
     policiesLink: 'Website Policies (Terms, Copyright, Links)',
+    essentialPortalsLink: 'Other Essential Government Portals (15)',
     accessibilityLink: 'Accessibility Statement',
     screenReaderLink: 'Screen Reader Access',
     helpLink: 'Help / FAQ',
@@ -234,6 +235,8 @@ const SHARED_UI_EN = {
     sitemapHome: 'Hero & Quick Search',
     sitemapServices: '15 Citizen-Intent State Services',
     sitemapGrievance: 'Register & Track Complaint (1905)',
+    backToHome: 'Back to Grievance Portal',
+    portalsSearchPlaceholder: 'Search all 15 essential government portals...',
   },
   grievanceExtra: {
     errorName: 'Please enter your full name.',
@@ -300,6 +303,7 @@ const SHARED_UI_HI = {
     cpgramsLink: 'CPGRAMS केंद्रीय पोर्टल ब्रिज',
     privacyLink: 'गोपनीयता नीति',
     policiesLink: 'वेबसाइट नीतियां (शर्तें, कॉपीराइट, लिंक)',
+    essentialPortalsLink: 'अन्य आवश्यक सरकारी पोर्टल (15)',
     accessibilityLink: 'सुगम्यता वक्तव्य (Accessibility Statement)',
     screenReaderLink: 'स्क्रीन रीडर एक्सेस',
     helpLink: 'सहायता / अक्सर पूछे जाने वाले प्रश्न',
@@ -491,6 +495,8 @@ const SHARED_UI_HI = {
     sitemapHome: 'शीर्ष बैनर एवं त्वरित खोज',
     sitemapServices: '15 नागरिक-केंद्रित राज्य सेवाएं',
     sitemapGrievance: 'शिकायत दर्ज करें एवं ट्रैक करें (1905)',
+    backToHome: 'मुख्य शिकायत पोर्टल पर वापस जाएं',
+    portalsSearchPlaceholder: 'सभी 15 आवश्यक सरकारी पोर्टल खोजें...',
   },
   grievanceExtra: {
     errorName: 'कृपया अपना पूरा नाम दर्ज करें।',

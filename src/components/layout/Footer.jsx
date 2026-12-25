@@ -5,7 +5,7 @@ import { MapPin, PhoneCall, Mail, Star, ShieldCheck } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 
 export default function Footer() {
-  const { t, setActiveModal, setGrievanceTab, setActivePillar, scrollToSection } = useApp();
+  const { t, setActiveModal, setGrievanceTab, navigateTo } = useApp();
 
   return (
     <footer className="bg-ukNavyDark text-slate-200 border-t-4 border-ukSaffron">
@@ -100,6 +100,15 @@ export default function Footer() {
                   {t.footer.policiesLink}
                 </button>
               </li>
+              <li className="pt-1 border-t border-slate-700/70">
+                <button
+                  type="button"
+                  onClick={() => navigateTo('portals', { pillar: 'all' })}
+                  className="font-bold text-ukSaffronLight hover:text-white underline underline-offset-2 transition-colors text-left"
+                >
+                  {t.footer.essentialPortalsLink}
+                </button>
+              </li>
             </ul>
           </div>
 
@@ -114,7 +123,7 @@ export default function Footer() {
                   type="button"
                   onClick={() => {
                     setGrievanceTab('register');
-                    scrollToSection('grievance-section');
+                    navigateTo('home', { scrollTo: 'grievance-section' });
                   }}
                   className="hover:text-ukSaffronLight transition-colors text-left"
                 >
@@ -126,7 +135,7 @@ export default function Footer() {
                   type="button"
                   onClick={() => {
                     setGrievanceTab('track');
-                    scrollToSection('grievance-section');
+                    navigateTo('home', { scrollTo: 'grievance-section' });
                   }}
                   className="hover:text-ukSaffronLight transition-colors text-left"
                 >
@@ -136,10 +145,7 @@ export default function Footer() {
               <li>
                 <button
                   type="button"
-                  onClick={() => {
-                    setActivePillar('p1');
-                    scrollToSection('services-section');
-                  }}
+                  onClick={() => navigateTo('portals', { pillar: 'p1' })}
                   className="hover:text-ukSaffronLight transition-colors text-left"
                 >
                   {t.footer.apuniBhulekhLink}

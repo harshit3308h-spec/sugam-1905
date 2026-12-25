@@ -6,7 +6,7 @@ import { useApp } from '../../context/AppContext';
 import WhatsAppQR from '../common/WhatsAppQR';
 
 export default function WhatsAppModal({ onClose }) {
-  const { t, isDevanagari, setGrievanceTab, scrollToSection } = useApp();
+  const { t, isDevanagari, setGrievanceTab, navigateTo } = useApp();
 
   return (
     <div>
@@ -56,7 +56,7 @@ export default function WhatsAppModal({ onClose }) {
               onClick={() => {
                 onClose();
                 setGrievanceTab('register');
-                scrollToSection('grievance-section');
+                navigateTo('home', { scrollTo: 'grievance-section' });
               }}
               className="px-4 py-2 rounded-xl bg-ukEmerald hover:bg-emerald-800 text-white text-xs font-bold"
             >

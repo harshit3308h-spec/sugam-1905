@@ -7,12 +7,7 @@ import { useApp } from '../../context/AppContext';
 import { SERVICES, getLocalizedService } from '../../data/services';
 
 export default function InfoPageModal({ page, onClose }) {
-  const { t, isDevanagari, setActiveModal, scrollToSection } = useApp();
-
-  const jumpToSection = (sectionId) => {
-    onClose();
-    scrollToSection(sectionId);
-  };
+  const { t, isDevanagari, setActiveModal, navigateTo } = useApp();
 
   return (
     <div>
@@ -187,7 +182,7 @@ export default function InfoPageModal({ page, onClose }) {
                     type="button"
                     onClick={() => {
                       onClose();
-                      window.scrollTo({ top: 0, behavior: 'smooth' });
+                      navigateTo('home');
                     }}
                     className="text-ukNavy hover:text-ukSaffron underline"
                   >
@@ -197,7 +192,10 @@ export default function InfoPageModal({ page, onClose }) {
                 <li>
                   <button
                     type="button"
-                    onClick={() => jumpToSection('services-section')}
+                    onClick={() => {
+                      onClose();
+                      navigateTo('portals', { pillar: 'all' });
+                    }}
                     className="text-ukNavy hover:text-ukSaffron underline"
                   >
                     {t.infoModal.sitemapServices}
@@ -206,7 +204,10 @@ export default function InfoPageModal({ page, onClose }) {
                 <li>
                   <button
                     type="button"
-                    onClick={() => jumpToSection('grievance-section')}
+                    onClick={() => {
+                      onClose();
+                      navigateTo('home', { scrollTo: 'grievance-section' });
+                    }}
                     className="text-ukNavy hover:text-ukSaffron underline"
                   >
                     {t.infoModal.sitemapGrievance}
