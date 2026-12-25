@@ -17,6 +17,7 @@ import UttarakhandEmblem from '../common/UttarakhandEmblem';
 export default function Header() {
   const {
     t,
+    activePage,
     setActiveModal,
     setGrievanceTab,
     navigateTo,
@@ -206,41 +207,46 @@ export default function Header() {
             <button
               type="button"
               onClick={() => handleActionClick('register')}
-              className="inline-flex items-center gap-1.5 px-3 py-2 rounded hover:bg-ukSaffron transition-colors"
+              className="inline-flex items-center gap-1.5 px-3 py-2 rounded bg-ukSaffronLight hover:bg-orange-400 text-ukNavyDark font-extrabold transition-colors"
             >
-              <FilePlus2 className="w-4 h-4 text-ukSaffronLight" aria-hidden="true" />
+              <FilePlus2 className="w-4 h-4" aria-hidden="true" />
               <span>{t.actionStrip.register}</span>
             </button>
             <button
               type="button"
               onClick={() => handleActionClick('myComplaints')}
-              className="inline-flex items-center gap-1.5 px-3 py-2 rounded hover:bg-ukSaffron transition-colors"
+              className="group inline-flex items-center gap-1.5 px-3 py-2 rounded hover:bg-ukSaffronLight hover:text-ukNavyDark transition-colors"
             >
-              <ClipboardList className="w-4 h-4 text-ukSaffronLight" aria-hidden="true" />
+              <ClipboardList className="w-4 h-4 text-ukSaffronLight group-hover:text-ukNavyDark transition-colors" aria-hidden="true" />
               <span>{t.actionStrip.myComplaints}</span>
             </button>
             <button
               type="button"
               onClick={() => handleActionClick('cpgrams')}
-              className="inline-flex items-center gap-1.5 px-3 py-2 rounded hover:bg-ukSaffron transition-colors"
+              className="group inline-flex items-center gap-1.5 px-3 py-2 rounded hover:bg-ukSaffronLight hover:text-ukNavyDark transition-colors"
             >
-              <Globe2 className="w-4 h-4 text-ukSaffronLight" aria-hidden="true" />
+              <Globe2 className="w-4 h-4 text-ukSaffronLight group-hover:text-ukNavyDark transition-colors" aria-hidden="true" />
               <span>{t.actionStrip.cpgrams}</span>
             </button>
             <button
               type="button"
               onClick={() => handleActionClick('manual')}
-              className="inline-flex items-center gap-1.5 px-3 py-2 rounded hover:bg-ukSaffron transition-colors"
+              className="group inline-flex items-center gap-1.5 px-3 py-2 rounded hover:bg-ukSaffronLight hover:text-ukNavyDark transition-colors"
             >
-              <BookOpen className="w-4 h-4 text-ukSaffronLight" aria-hidden="true" />
+              <BookOpen className="w-4 h-4 text-ukSaffronLight group-hover:text-ukNavyDark transition-colors" aria-hidden="true" />
               <span>{t.actionStrip.manual}</span>
             </button>
             <button
               type="button"
               onClick={() => handleActionClick('apuniSarkar')}
-              className="inline-flex items-center gap-1.5 px-3 py-2 rounded bg-ukSaffronLight hover:bg-orange-400 text-ukNavyDark font-extrabold transition-colors"
+              aria-current={activePage === 'portals' ? 'page' : undefined}
+              className={`group inline-flex items-center gap-1.5 px-3 py-2 rounded transition-colors ${
+                activePage === 'portals'
+                  ? 'bg-white/15 underline underline-offset-4 hover:bg-ukSaffronLight hover:text-ukNavyDark hover:no-underline'
+                  : 'hover:bg-ukSaffronLight hover:text-ukNavyDark'
+              }`}
             >
-              <Landmark className="w-4 h-4" aria-hidden="true" />
+              <Landmark className="w-4 h-4 text-ukSaffronLight group-hover:text-ukNavyDark transition-colors" aria-hidden="true" />
               <span>{t.actionStrip.apuniSarkar}</span>
             </button>
           </div>
