@@ -207,9 +207,9 @@ export default function Header() {
             <button
               type="button"
               onClick={() => handleActionClick('register')}
-              className="inline-flex items-center gap-1.5 px-3 py-2 rounded bg-ukSaffronLight hover:bg-orange-400 text-ukNavyDark font-extrabold transition-colors"
+              className="group inline-flex items-center gap-1.5 px-3 py-2 rounded hover:bg-ukSaffronLight hover:text-ukNavyDark transition-colors"
             >
-              <FilePlus2 className="w-4 h-4" aria-hidden="true" />
+              <FilePlus2 className="w-4 h-4 text-ukSaffronLight group-hover:text-ukNavyDark transition-colors" aria-hidden="true" />
               <span>{t.actionStrip.register}</span>
             </button>
             <button
