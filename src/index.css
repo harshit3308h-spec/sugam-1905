@@ -102,7 +102,7 @@ html.high-contrast button {
 }
 
 /* Filled action buttons, CTA links, and badges: yellow background with BLACK text & icons */
-html.high-contrast :is(a, button, span):is(.bg-ukSaffron, .bg-ukSaffronDark, .bg-ukNavy, .bg-ukEmerald, .bg-yellow-400) {
+html.high-contrast :is(a, button, span):is(.bg-ukSaffron, .bg-ukSaffronDark, .bg-ukSaffronLight, .bg-ukNavy, .bg-ukEmerald, .bg-yellow-400) {
   background-color: #ffd600 !important;
   color: #000000 !important;
   border-color: #ffd600 !important;
@@ -110,7 +110,7 @@ html.high-contrast :is(a, button, span):is(.bg-ukSaffron, .bg-ukSaffronDark, .bg
 }
 
 /* Higher specificity so inner <span> and <svg> stay black instead of turning white */
-html.high-contrast :is(a, button):is(.bg-ukSaffron, .bg-ukSaffronDark, .bg-ukNavy, .bg-ukEmerald, .bg-yellow-400) span,
-html.high-contrast :is(a, button):is(.bg-ukSaffron, .bg-ukSaffronDark, .bg-ukNavy, .bg-ukEmerald, .bg-yellow-400) svg {
+html.high-contrast :is(a, button):is(.bg-ukSaffron, .bg-ukSaffronDark, .bg-ukSaffronLight, .bg-ukNavy, .bg-ukEmerald, .bg-yellow-400) span,
+html.high-contrast :is(a, button):is(.bg-ukSaffron, .bg-ukSaffronDark, .bg-ukSaffronLight, .bg-ukNavy, .bg-ukEmerald, .bg-yellow-400) svg {
   color: #000000 !important;
 }

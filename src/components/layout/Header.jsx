@@ -238,7 +238,7 @@ export default function Header() {
             <button
               type="button"
               onClick={() => handleActionClick('apuniSarkar')}
-              className="inline-flex items-center gap-1.5 px-3 py-2 rounded bg-ukSaffron hover:bg-ukSaffronDark text-white transition-colors"
+              className="inline-flex items-center gap-1.5 px-3 py-2 rounded bg-ukSaffronLight hover:bg-orange-400 text-ukNavyDark font-extrabold transition-colors"
             >
               <Landmark className="w-4 h-4" aria-hidden="true" />
               <span>{t.actionStrip.apuniSarkar}</span>
