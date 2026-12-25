@@ -18,11 +18,35 @@ export default function Header() {
   const {
     t,
     activePage,
+    activeModal,
+    grievanceTab,
     setActiveModal,
     setGrievanceTab,
     navigateTo,
   } = useApp();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [hoveredAction, setHoveredAction] = useState(null);
+  const [pressedAction, setPressedAction] = useState(null);
+
+  let activeAction = 'register';
+  if (activeModal?.type === 'manual') {
+    activeAction = activeModal.tab === 'cpgrams' ? 'cpgrams' : 'manual';
+  } else if (activePage === 'portals') {
+    activeAction = 'apuniSarkar';
+  } else if (grievanceTab === 'track') {
+    activeAction = 'myComplaints';
+  }
+
+  // Only one action-strip button can be highlighted at a time (press > hover > current page/tab/modal)
+  const highlightedAction = pressedAction ?? hoveredAction ?? activeAction;
+
+  const actionItems = [
+    { id: 'register', label: t.actionStrip.register, Icon: FilePlus2 },
+    { id: 'myComplaints', label: t.actionStrip.myComplaints, Icon: ClipboardList },
+    { id: 'cpgrams', label: t.actionStrip.cpgrams, Icon: Globe2 },
+    { id: 'manual', label: t.actionStrip.manual, Icon: BookOpen },
+    { id: 'apuniSarkar', label: t.actionStrip.apuniSarkar, Icon: Landmark },
+  ];
 
   const handleNavClick = (action) => {
     setMobileMenuOpen(false);
@@ -35,6 +59,8 @@ export default function Header() {
 
   const handleActionClick = (action) => {
     setMobileMenuOpen(false);
+    setHoveredAction(null);
+    setPressedAction(null);
     if (action === 'register') {
       setGrievanceTab('register');
       navigateTo('home', { scrollTo: 'grievance-section' });
@@ -203,52 +229,45 @@ export default function Header() {
       {/* Official Action Strip (Deep Navy with Saffron Accent) */}
       <div className="bg-ukNavy text-white border-t-2 border-ukSaffron">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="flex flex-wrap items-center justify-between gap-1 py-1.5 text-xs font-bold">
-            <button
-              type="button"
-              onClick={() => handleActionClick('register')}
-              className="group inline-flex items-center gap-1.5 px-3 py-2 rounded hover:bg-ukSaffronLight hover:text-ukNavyDark transition-colors"
-            >
-              <FilePlus2 className="w-4 h-4 text-ukSaffronLight group-hover:text-ukNavyDark transition-colors" aria-hidden="true" />
-              <span>{t.actionStrip.register}</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => handleActionClick('myComplaints')}
-              className="group inline-flex items-center gap-1.5 px-3 py-2 rounded hover:bg-ukSaffronLight hover:text-ukNavyDark transition-colors"
-            >
-              <ClipboardList className="w-4 h-4 text-ukSaffronLight group-hover:text-ukNavyDark transition-colors" aria-hidden="true" />
-              <span>{t.actionStrip.myComplaints}</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => handleActionClick('cpgrams')}
-              className="group inline-flex items-center gap-1.5 px-3 py-2 rounded hover:bg-ukSaffronLight hover:text-ukNavyDark transition-colors"
-            >
-              <Globe2 className="w-4 h-4 text-ukSaffronLight group-hover:text-ukNavyDark transition-colors" aria-hidden="true" />
-              <span>{t.actionStrip.cpgrams}</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => handleActionClick('manual')}
-              className="group inline-flex items-center gap-1.5 px-3 py-2 rounded hover:bg-ukSaffronLight hover:text-ukNavyDark transition-colors"
-            >
-              <BookOpen className="w-4 h-4 text-ukSaffronLight group-hover:text-ukNavyDark transition-colors" aria-hidden="true" />
-              <span>{t.actionStrip.manual}</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => handleActionClick('apuniSarkar')}
-              aria-current={activePage === 'portals' ? 'page' : undefined}
-              className={`group inline-flex items-center gap-1.5 px-3 py-2 rounded transition-colors ${
-                activePage === 'portals'
-                  ? 'bg-white/15 underline underline-offset-4 hover:bg-ukSaffronLight hover:text-ukNavyDark hover:no-underline'
-                  : 'hover:bg-ukSaffronLight hover:text-ukNavyDark'
-              }`}
-            >
-              <Landmark className="w-4 h-4 text-ukSaffronLight group-hover:text-ukNavyDark transition-colors" aria-hidden="true" />
-              <span>{t.actionStrip.apuniSarkar}</span>
-            </button>
+          <div
+            className="flex flex-wrap items-center justify-between gap-1 py-1.5 text-xs font-bold"
+            onPointerLeave={(e) => {
+              if (e.pointerType !== 'touch') setHoveredAction(null);
+              setPressedAction(null);
+            }}
+          >
+            {actionItems.map(({ id, label, Icon }) => {
+              const isHighlighted = highlightedAction === id;
+              return (
+                <button
+                  key={id}
+                  type="button"
+                  onClick={() => handleActionClick(id)}
+                  onPointerEnter={(e) => {
+                    if (e.pointerType !== 'touch') setHoveredAction(id);
+                  }}
+                  onPointerLeave={(e) => {
+                    if (e.pointerType !== 'touch') {
+                      setHoveredAction((prev) => (prev === id ? null : prev));
+                    }
+                    setPressedAction((prev) => (prev === id ? null : prev));
+                  }}
+                  onPointerDown={() => setPressedAction(id)}
+                  onPointerUp={() => setPressedAction((prev) => (prev === id ? null : prev))}
+                  onPointerCancel={() => setPressedAction((prev) => (prev === id ? null : prev))}
+                  aria-current={id === 'apuniSarkar' && activePage === 'portals' ? 'page' : undefined}
+                  className={`inline-flex items-center gap-1.5 px-3 py-2 rounded ${
+                    isHighlighted ? 'bg-ukSaffron text-white' : 'text-white'
+                  }`}
+                >
+                  <Icon
+                    className={`w-4 h-4 ${isHighlighted ? 'text-white' : 'text-ukSaffronLight'}`}
+                    aria-hidden="true"
+                  />
+                  <span>{label}</span>
+                </button>
+              );
+            })}
           </div>
         </div>
       </div>
