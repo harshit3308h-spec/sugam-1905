@@ -197,12 +197,12 @@ export default function RegisterComplaintForm() {
             <li
               key={s.id}
               aria-current={isCurrent ? 'step' : undefined}
-              className={`p-3 rounded-xl border-2 text-xs sm:text-sm font-bold text-center transition-colors flex flex-col items-center justify-center gap-1 ${
+              className={`p-3 rounded-xl border-2 text-xs sm:text-sm font-bold text-center flex flex-col items-center justify-center gap-1 ${
                 isCurrent
                   ? 'bg-ukNavy text-white border-ukNavy'
                   : isDone
                     ? 'bg-emerald-50 text-ukEmerald border-ukEmerald'
-                    : 'bg-white text-slate-600 border-slate-500'
+                    : 'bg-white text-slate-600 border-ukBorder'
               }`}
             >
               <span>{s.label}</span>
@@ -213,7 +213,7 @@ export default function RegisterComplaintForm() {
                     <span>{t.grievanceExtra.stepDone}</span>
                   </>
                 ) : isCurrent ? (
-                  <span className="hc-step-badge px-2 py-0.5 rounded bg-ukSaffron text-white text-[10px] uppercase tracking-wider">
+                  <span className="hc-step-badge px-2 py-0.5 rounded bg-ukSaffronLight text-ukNavyDark text-[10px] font-extrabold uppercase tracking-wider">
                     {t.grievanceExtra.stepCurrent}
                   </span>
                 ) : (
@@ -254,7 +254,7 @@ export default function RegisterComplaintForm() {
                 aria-required="true"
                 value={formData.district}
                 onChange={(e) => setFormData({ ...formData, district: e.target.value })}
-                className="w-full rounded-xl border border-slate-500 bg-white px-3.5 py-2.5 text-sm font-medium text-slate-900 focus:border-ukSaffron"
+                className="w-full rounded-xl border border-ukBorder bg-white px-3.5 py-2.5 text-sm font-medium text-slate-900 focus:border-ukSaffron"
               >
                 {UTTARAKHAND_DISTRICTS.map((dist) => (
                   <option key={dist} value={dist}>
@@ -273,7 +273,7 @@ export default function RegisterComplaintForm() {
                 aria-required="true"
                 value={formData.categoryId}
                 onChange={(e) => setFormData({ ...formData, categoryId: e.target.value })}
-                className="w-full rounded-xl border border-slate-500 bg-white px-3.5 py-2.5 text-sm font-medium text-slate-900 focus:border-ukSaffron"
+                className="w-full rounded-xl border border-ukBorder bg-white px-3.5 py-2.5 text-sm font-medium text-slate-900 focus:border-ukSaffron"
               >
                 {GRIEVANCE_CATEGORIES.map((cat) => (
                   <option key={cat.id} value={cat.id}>
@@ -316,7 +316,7 @@ export default function RegisterComplaintForm() {
                 }}
                 placeholder={t.grievanceExtra.namePlaceholder}
                 className={`w-full rounded-xl bg-white px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-slate-600 focus:border-ukSaffron ${
-                  errorField === 'citizenName' ? 'border-2 border-rose-700' : 'border border-slate-500'
+                  errorField === 'citizenName' ? 'border-2 border-rose-700' : 'border border-ukBorder'
                 }`}
               />
             </div>
@@ -353,7 +353,7 @@ export default function RegisterComplaintForm() {
                 }}
                 placeholder={t.grievanceExtra.mobilePlaceholder}
                 className={`w-full rounded-xl bg-white px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-slate-600 focus:border-ukSaffron ${
-                  errorField === 'mobile' ? 'border-2 border-rose-700' : 'border border-slate-500'
+                  errorField === 'mobile' ? 'border-2 border-rose-700' : 'border border-ukBorder'
                 }`}
               />
             </div>
@@ -369,7 +369,7 @@ export default function RegisterComplaintForm() {
                 value={formData.email}
                 onChange={(e) => setFormData({ ...formData, email: e.target.value })}
                 placeholder={t.grievanceExtra.emailPlaceholder}
-                className="w-full rounded-xl border border-slate-500 bg-white px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-slate-600 focus:border-ukSaffron"
+                className="w-full rounded-xl border border-ukBorder bg-white px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-slate-600 focus:border-ukSaffron"
               />
             </div>
 
@@ -391,7 +391,7 @@ export default function RegisterComplaintForm() {
                 }}
                 placeholder={t.grievanceExtra.addressPlaceholder}
                 className={`w-full rounded-xl bg-white px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-slate-600 focus:border-ukSaffron ${
-                  errorField === 'address' ? 'border-2 border-rose-700' : 'border border-slate-500'
+                  errorField === 'address' ? 'border-2 border-rose-700' : 'border border-ukBorder'
                 }`}
               />
             </div>
@@ -422,7 +422,7 @@ export default function RegisterComplaintForm() {
                 className={`w-full rounded-xl bg-white px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-slate-600 focus:border-ukSaffron ${
                   errorField === 'subject' || errorField === 'subjectOrDesc'
                     ? 'border-2 border-rose-700'
-                    : 'border border-slate-500'
+                    : 'border border-ukBorder'
                 }`}
               />
             </div>
@@ -450,7 +450,7 @@ export default function RegisterComplaintForm() {
                 className={`w-full rounded-xl bg-white px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-slate-600 focus:border-ukSaffron ${
                   errorField === 'description' || errorField === 'subjectOrDesc'
                     ? 'border-2 border-rose-700'
-                    : 'border border-slate-500'
+                    : 'border border-ukBorder'
                 }`}
               />
             </div>
@@ -459,7 +459,7 @@ export default function RegisterComplaintForm() {
               <label htmlFor="complaint-file" className="block text-sm font-bold text-ukNavy mb-1.5">
                 {t.grievance.uploadLabel}
               </label>
-              <div className="flex items-center gap-3 bg-white border border-dashed border-slate-500 rounded-xl p-3">
+              <div className="flex items-center gap-3 bg-white border border-dashed border-ukBorder rounded-xl p-3">
                 <Upload className="w-5 h-5 text-ukSaffron shrink-0" aria-hidden="true" />
                 <input
                   ref={fileInputRef}
@@ -486,7 +486,7 @@ export default function RegisterComplaintForm() {
                   setFormData({ ...formData, declared: e.target.checked });
                   clearFieldError('declared');
                 }}
-                className="mt-1 h-4 w-4 rounded border-slate-500 accent-ukSaffron"
+                className="mt-1 h-4 w-4 rounded border-ukBorder accent-ukSaffron"
               />
               <span className="font-medium">{t.grievance.declaration}</span>
             </label>
@@ -503,7 +503,7 @@ export default function RegisterComplaintForm() {
                 setErrorField(null);
                 setStep((prev) => prev - 1);
               }}
-              className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl border border-slate-500 bg-white hover:bg-slate-100 text-ukNavy text-sm font-bold"
+              className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl border border-ukBorder bg-white hover:bg-slate-100 text-ukNavy text-sm font-bold transition-colors"
             >
               <ArrowLeft className="w-4 h-4" aria-hidden="true" />
               <span>{t.grievance.prevBtn}</span>

@@ -30,7 +30,7 @@ export default function ManualModal({ activeTab = 'manual', onClose }) {
             className={`inline-flex items-center gap-1.5 px-4 py-2 rounded-lg text-xs font-bold border-2 ${
               activeTab === 'manual'
                 ? 'bg-ukSaffron text-white border-ukSaffron underline underline-offset-4 decoration-2'
-                : 'bg-slate-100 text-ukNavy border-slate-500 hover:bg-slate-200'
+                : 'bg-slate-100 text-ukNavy border-ukBorder hover:bg-slate-200'
             }`}
           >
             <BookOpen className="w-4 h-4" aria-hidden="true" />
@@ -43,7 +43,7 @@ export default function ManualModal({ activeTab = 'manual', onClose }) {
             className={`inline-flex items-center gap-1.5 px-4 py-2 rounded-lg text-xs font-bold border-2 ${
               activeTab === 'cpgrams'
                 ? 'bg-ukNavy text-white border-ukNavy underline underline-offset-4 decoration-2'
-                : 'bg-slate-100 text-ukNavy border-slate-500 hover:bg-slate-200'
+                : 'bg-slate-100 text-ukNavy border-ukBorder hover:bg-slate-200'
             }`}
           >
             <Globe2 className="w-4 h-4" aria-hidden="true" />

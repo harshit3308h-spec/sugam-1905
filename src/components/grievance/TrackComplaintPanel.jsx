@@ -65,7 +65,7 @@ export default function TrackComplaintPanel() {
           value={trackInput}
           onChange={(e) => setTrackInput(e.target.value)}
           placeholder={t.grievance.trackPlaceholder}
-          className="flex-1 rounded-xl border border-slate-500 bg-white px-4 py-3 text-sm font-medium text-slate-900 placeholder:text-slate-600 focus:border-ukSaffron"
+          className="flex-1 rounded-xl border border-ukBorder bg-white px-4 py-3 text-sm font-medium text-slate-900 placeholder:text-slate-600 focus:border-ukSaffron"
         />
         <button
           type="submit"
@@ -90,10 +90,10 @@ export default function TrackComplaintPanel() {
                 setTrackInput(item.id);
               }}
               aria-pressed={isSelected}
-              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-mono font-bold border transition-colors ${
+              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-mono font-bold border ${
                 isSelected
-                  ? 'bg-ukSaffron text-white border-ukSaffron shadow-sm underline underline-offset-2'
-                  : 'bg-white text-ukNavy border-slate-500 hover:border-ukSaffron'
+                  ? 'bg-ukSaffron text-white border-ukSaffron shadow-sm'
+                  : 'bg-white text-ukNavy border-ukBorder hover:border-ukSaffron hover:bg-orange-50'
               }`}
             >
               {isSelected && <CheckCircle2 className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />}
@@ -180,17 +180,17 @@ export default function TrackComplaintPanel() {
                     <li
                       key={st.num}
                       aria-current={current ? 'step' : undefined}
-                      className={`p-3.5 rounded-xl border-2 flex items-center sm:flex-col sm:text-center gap-3 transition-all ${
+                      className={`p-3.5 rounded-xl border-2 flex items-center sm:flex-col sm:text-center gap-3 ${
                         completed
                           ? 'bg-emerald-50 border-ukEmerald text-emerald-950'
-                          : 'bg-slate-50 border-slate-400 text-slate-700'
+                          : 'bg-slate-50 border-ukBorder text-slate-700'
                       }`}
                     >
                       <div
                         className={`hc-step-circle w-8 h-8 rounded-full flex items-center justify-center font-extrabold text-sm shrink-0 ${
                           completed
                             ? 'bg-ukEmerald text-white'
-                            : 'bg-slate-200 text-slate-700 border-2 border-slate-500'
+                            : 'bg-slate-200 text-slate-700 border-2 border-ukBorder'
                         }`}
                       >
                         {completed ? <CheckCircle2 className="w-5 h-5" aria-hidden="true" /> : st.num}

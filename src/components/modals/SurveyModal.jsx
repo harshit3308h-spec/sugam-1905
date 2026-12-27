@@ -99,7 +99,7 @@ export default function SurveyModal({ complaintId, onClose }) {
                 value={surveyComment}
                 onChange={(e) => setSurveyComment(e.target.value)}
                 placeholder={t.surveyModal.commentPlaceholder}
-                className="w-full rounded-xl border border-slate-500 bg-white px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-slate-600 focus:border-ukSaffron"
+                className="w-full rounded-xl border border-ukBorder bg-white px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-slate-600 focus:border-ukSaffron"
               />
             </div>
             <button

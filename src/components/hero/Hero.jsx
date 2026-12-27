@@ -104,7 +104,7 @@ export default function Hero() {
             <div className="relative" ref={searchBoxRef}>
               <form
                 onSubmit={handleSearchSubmit}
-                className="search-focus-wrap flex items-stretch shadow-md rounded-xl overflow-hidden border-2 border-slate-500 focus-within:border-ukSaffron focus-within:ring-2 focus-within:ring-ukSaffron focus-within:ring-offset-2 bg-white"
+                className="search-focus-wrap flex items-stretch shadow-md rounded-xl overflow-hidden border-2 border-ukBorder focus-within:border-ukSaffron focus-within:ring-2 focus-within:ring-ukSaffron focus-within:ring-offset-2 bg-white"
               >
                 <div className="flex items-center pl-4 text-slate-600">
                   <Search className="w-5 h-5" aria-hidden="true" />
@@ -183,7 +183,7 @@ export default function Hero() {
                                     ? `${localized.primaryName} ${t.serviceModal.openOfficialSiteTitle}`
                                     : `Open ${localized.primaryName} ${t.serviceModal.openOfficialSiteTitle}`
                                 }
-                                className="text-[11px] font-semibold text-ukNavy hover:text-ukSaffron bg-slate-100 hover:bg-orange-100 border border-slate-500 hover:border-ukSaffron px-2 py-1 rounded-md transition-all inline-flex items-center gap-1"
+                                className="text-[11px] font-semibold text-ukNavy hover:text-ukSaffronDark bg-slate-100 hover:bg-orange-100 border border-ukBorder hover:border-ukSaffron px-2 py-1 rounded-md transition-colors inline-flex items-center gap-1"
                               >
                                 <span>{t.common.officialSite}</span>
                                 <ExternalLink className="w-3 h-3 text-ukSaffron" aria-hidden="true" />
@@ -240,7 +240,7 @@ export default function Hero() {
               <button
                 type="button"
                 onClick={() => navigateTo('portals', { pillar: 'all' })}
-                className="flex flex-col items-center justify-center gap-1.5 p-3 rounded-xl bg-white hover:bg-orange-50 text-ukNavy border border-slate-500 hover:border-ukSaffron font-bold text-xs text-center shadow-sm transition-all"
+                className="flex flex-col items-center justify-center gap-1.5 p-3 rounded-xl bg-white hover:bg-orange-50 text-ukNavy border border-ukBorder hover:border-ukSaffron font-bold text-xs text-center shadow-sm transition-colors"
               >
                 <Compass className="w-5 h-5 text-ukSaffron" aria-hidden="true" />
                 <span>{t.hero.quickExplore}</span>
@@ -249,7 +249,7 @@ export default function Hero() {
               <button
                 type="button"
                 onClick={() => setActiveModal({ type: 'certificate', tab: 'download' })}
-                className="flex flex-col items-center justify-center gap-1.5 p-3 rounded-xl bg-white hover:bg-emerald-50 text-ukNavy border border-slate-500 hover:border-ukEmerald font-bold text-xs text-center shadow-sm transition-all"
+                className="flex flex-col items-center justify-center gap-1.5 p-3 rounded-xl bg-white hover:bg-emerald-50 text-ukNavy border border-ukBorder hover:border-ukEmerald font-bold text-xs text-center shadow-sm transition-colors"
               >
                 <Download className="w-5 h-5 text-ukEmerald" aria-hidden="true" />
                 <span>{t.hero.quickDownload}</span>
@@ -258,7 +258,7 @@ export default function Hero() {
               <button
                 type="button"
                 onClick={() => setActiveModal({ type: 'certificate', tab: 'verify' })}
-                className="col-span-2 sm:col-span-1 flex flex-col items-center justify-center gap-1.5 p-3 rounded-xl bg-white hover:bg-emerald-50 text-ukNavy border border-slate-500 hover:border-ukEmerald font-bold text-xs text-center shadow-sm transition-all"
+                className="col-span-2 sm:col-span-1 flex flex-col items-center justify-center gap-1.5 p-3 rounded-xl bg-white hover:bg-emerald-50 text-ukNavy border border-ukBorder hover:border-ukEmerald font-bold text-xs text-center shadow-sm transition-colors"
               >
                 <ShieldCheck className="w-5 h-5 text-ukEmerald" aria-hidden="true" />
                 <span>{t.hero.quickVerify}</span>

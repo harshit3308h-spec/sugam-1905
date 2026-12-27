@@ -45,8 +45,8 @@ export default function AccessibilityBar() {
             aria-pressed={highContrast}
             className={`inline-flex items-center gap-1 px-2.5 py-1 rounded border transition-colors ${
               highContrast
-                ? 'bg-yellow-400 text-black border-ukNavyDark font-bold'
-                : 'bg-slate-800 hover:bg-slate-700 text-slate-100 border-slate-400'
+                ? 'bg-yellow-400 text-black border-yellow-400 font-bold'
+                : 'bg-slate-800 hover:bg-slate-700 text-slate-100 border-ukBorderDark'
             }`}
           >
             <Contrast className="w-3.5 h-3.5" aria-hidden="true" />
@@ -55,7 +55,7 @@ export default function AccessibilityBar() {
 
           {/* Font Size Controls */}
           <div
-            className="inline-flex items-center rounded border border-slate-400 overflow-hidden bg-slate-800"
+            className="inline-flex items-center rounded border border-ukBorderDark overflow-hidden bg-slate-800"
             role="group"
             aria-label={t.common.fontSizeControls}
           >
@@ -64,9 +64,9 @@ export default function AccessibilityBar() {
               onClick={() => setFontScale('small')}
               aria-label={t.common.decreaseFont}
               aria-pressed={fontScale === 'small'}
-              className={`px-2 py-1 text-xs font-semibold transition-colors ${
+              className={`px-2 py-1 text-xs font-semibold ${
                 fontScale === 'small'
-                  ? 'bg-ukSaffron text-white underline underline-offset-2 decoration-2 ring-1 ring-inset ring-ukSaffronLight'
+                  ? 'bg-ukSaffronLight text-ukNavyDark font-bold underline underline-offset-2 decoration-2'
                   : 'hover:bg-slate-700 text-slate-200'
               }`}
             >
@@ -77,9 +77,9 @@ export default function AccessibilityBar() {
               onClick={() => setFontScale('normal')}
               aria-label={t.common.resetFont}
               aria-pressed={fontScale === 'normal'}
-              className={`px-2 py-1 text-xs font-semibold border-x border-slate-400 transition-colors ${
+              className={`px-2 py-1 text-xs font-semibold border-x border-ukBorderDark ${
                 fontScale === 'normal'
-                  ? 'bg-ukSaffron text-white underline underline-offset-2 decoration-2 ring-1 ring-inset ring-ukSaffronLight'
+                  ? 'bg-ukSaffronLight text-ukNavyDark font-bold underline underline-offset-2 decoration-2'
                   : 'hover:bg-slate-700 text-slate-200'
               }`}
             >
@@ -90,9 +90,9 @@ export default function AccessibilityBar() {
               onClick={() => setFontScale('large')}
               aria-label={t.common.increaseFont}
               aria-pressed={fontScale === 'large'}
-              className={`px-2 py-1 text-xs font-semibold transition-colors ${
+              className={`px-2 py-1 text-xs font-semibold ${
                 fontScale === 'large'
-                  ? 'bg-ukSaffron text-white underline underline-offset-2 decoration-2 ring-1 ring-inset ring-ukSaffronLight'
+                  ? 'bg-ukSaffronLight text-ukNavyDark font-bold underline underline-offset-2 decoration-2'
                   : 'hover:bg-slate-700 text-slate-200'
               }`}
             >
@@ -101,7 +101,7 @@ export default function AccessibilityBar() {
           </div>
 
           {/* 5-Language Switcher */}
-          <div className="inline-flex items-center gap-1 bg-slate-800 border border-slate-400 rounded px-2 py-0.5">
+          <div className="inline-flex items-center gap-1 bg-slate-800 border border-ukBorderDark rounded px-2 py-0.5">
             <Globe className="w-3.5 h-3.5 text-ukSaffronLight" aria-hidden="true" />
             <label htmlFor="language-select" className="sr-only">
               {t.common.selectLanguage}
@@ -141,7 +141,7 @@ export default function AccessibilityBar() {
             <button
               type="button"
               onClick={() => setActiveModal({ type: 'login' })}
-              className="inline-flex items-center gap-1.5 bg-ukSaffron hover:bg-ukSaffronDark text-white font-bold px-3 py-1 rounded border border-ukSaffronLight transition-colors"
+              className="inline-flex items-center gap-1.5 bg-ukSaffronLight hover:bg-orange-400 text-ukNavyDark font-bold px-3 py-1 rounded transition-colors"
             >
               <LogIn className="w-3.5 h-3.5" aria-hidden="true" />
               <span>{t.login}</span>

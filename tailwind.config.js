@@ -13,6 +13,9 @@ export default {
         // Bright saffron (#F47920) is reserved for accents on dark navy backgrounds (5.37:1+)
         ukSaffronLight: '#F47920',
         ukEmerald: '#047857',
+        // Soft neutral UI borders meeting WCAG 1.4.11 (>= 3:1) without looking heavy
+        ukBorder: '#788597', // 3.75:1 on white, 3.58:1 on slate-50, 3.42:1 on slate-100, 3.53:1 on orange-50
+        ukBorderDark: '#8593A5', // 4.68:1 on slate-800, 3.31:1 on slate-700, 5.62:1 on ukNavyDark
       },
       fontFamily: {
         sans: ['Inter', '"Noto Sans Devanagari"', 'system-ui', 'sans-serif'],

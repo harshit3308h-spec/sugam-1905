@@ -22,6 +22,7 @@ export default function Header() {
     grievanceTab,
     setActiveModal,
     setGrievanceTab,
+    setSearchQuery,
     navigateTo,
   } = useApp();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
@@ -32,7 +33,7 @@ export default function Header() {
   if (activeModal?.type === 'manual') {
     activeAction = activeModal.tab === 'cpgrams' ? 'cpgrams' : 'manual';
   } else if (activePage === 'portals') {
-    activeAction = 'apuniSarkar';
+    activeAction = 'allServices';
   } else if (grievanceTab === 'track') {
     activeAction = 'myComplaints';
   }
@@ -45,7 +46,7 @@ export default function Header() {
     { id: 'myComplaints', label: t.actionStrip.myComplaints, Icon: ClipboardList },
     { id: 'cpgrams', label: t.actionStrip.cpgrams, Icon: Globe2 },
     { id: 'manual', label: t.actionStrip.manual, Icon: BookOpen },
-    { id: 'apuniSarkar', label: t.actionStrip.apuniSarkar, Icon: Landmark },
+    { id: 'allServices', label: t.actionStrip.allServices, Icon: Landmark },
   ];
 
   const handleNavClick = (action) => {
@@ -71,8 +72,9 @@ export default function Header() {
       setActiveModal({ type: 'manual', tab: 'cpgrams' });
     } else if (action === 'manual') {
       setActiveModal({ type: 'manual', tab: 'manual' });
-    } else if (action === 'apuniSarkar') {
-      navigateTo('portals', { pillar: 'p1' });
+    } else if (action === 'allServices') {
+      setSearchQuery('');
+      navigateTo('portals', { pillar: 'all' });
     }
   };
 
@@ -146,7 +148,7 @@ export default function Header() {
             {/* Toll-Free 1905 Badge */}
             <a
               href="tel:1905"
-              className="flex items-center gap-2 bg-orange-50 border-2 border-ukSaffron text-ukSaffron hover:bg-ukSaffron hover:text-white px-3.5 py-1.5 rounded-lg transition-colors shadow-sm"
+              className="flex items-center gap-2 bg-orange-50 border-2 border-ukSaffron text-ukSaffron hover:bg-orange-100 hover:border-ukSaffronDark hover:text-ukSaffronDark px-3.5 py-1.5 rounded-lg transition-colors shadow-sm"
             >
               <PhoneCall className="w-4 h-4 animate-pulse motion-reduce:animate-none" aria-hidden="true" />
               <div className="leading-tight">
@@ -173,7 +175,7 @@ export default function Header() {
               aria-label={t.common.toggleMenu}
               aria-expanded={mobileMenuOpen}
               aria-controls="mobile-nav"
-              className="p-2 rounded-md border border-slate-500 text-ukNavy hover:bg-slate-100"
+              className="p-2 rounded-md border border-ukBorder text-ukNavy hover:bg-slate-100 transition-colors"
             >
               {mobileMenuOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
             </button>
@@ -257,16 +259,16 @@ export default function Header() {
                   onPointerUp={() => setPressedAction((prev) => (prev === id ? null : prev))}
                   onPointerCancel={() => setPressedAction((prev) => (prev === id ? null : prev))}
                   aria-current={
-                    isActive ? (id === 'apuniSarkar' && activePage === 'portals' ? 'page' : 'true') : undefined
+                    isActive ? (id === 'allServices' && activePage === 'portals' ? 'page' : 'true') : undefined
                   }
-                  className={`inline-flex items-center gap-1.5 px-3 py-2 rounded border ${
+                  className={`inline-flex items-center gap-1.5 px-3 py-2 rounded ${
                     isHighlighted
-                      ? 'bg-ukSaffron text-white border-ukSaffronLight'
-                      : 'text-white border-transparent'
+                      ? 'bg-ukSaffronLight text-ukNavyDark'
+                      : 'text-white'
                   } ${isActive ? 'underline underline-offset-4 decoration-2' : ''}`}
                 >
                   <Icon
-                    className={`w-4 h-4 ${isHighlighted ? 'text-white' : 'text-ukSaffronLight'}`}
+                    className={`w-4 h-4 ${isHighlighted ? 'text-ukNavyDark' : 'text-ukSaffronLight'}`}
                     aria-hidden="true"
                   />
                   <span>{label}</span>

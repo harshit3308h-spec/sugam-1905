@@ -9,7 +9,7 @@ export default function WhatsAppQR({ size = 'w-20 h-20' }) {
   return (
     <svg
       viewBox="0 0 100 100"
-      className={`${size} bg-white p-1.5 rounded-lg border border-slate-500 shrink-0`}
+      className={`${size} bg-white p-1.5 rounded-lg border border-ukBorder shrink-0`}
       role="img"
       aria-label={t.common.whatsappQrAlt}
     >

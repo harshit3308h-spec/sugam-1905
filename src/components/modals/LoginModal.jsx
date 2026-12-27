@@ -43,10 +43,10 @@ export default function LoginModal({ onClose }) {
             type="button"
             onClick={() => setLoginRole('citizen')}
             aria-pressed={loginRole === 'citizen'}
-            className={`flex items-center justify-center gap-2 py-3 rounded-xl border-2 text-sm font-bold transition-all ${
+            className={`flex items-center justify-center gap-2 py-3 rounded-xl border-2 text-sm font-bold ${
               loginRole === 'citizen'
-                ? 'border-ukSaffron bg-orange-50 text-ukSaffron underline underline-offset-4 decoration-2'
-                : 'border-slate-500 text-slate-700 hover:bg-slate-50'
+                ? 'border-ukSaffron bg-orange-50 text-ukSaffron'
+                : 'border-ukBorder text-slate-700 hover:bg-slate-50'
             }`}
           >
             {loginRole === 'citizen' ? (
@@ -60,10 +60,10 @@ export default function LoginModal({ onClose }) {
             type="button"
             onClick={() => setLoginRole('officer')}
             aria-pressed={loginRole === 'officer'}
-            className={`flex items-center justify-center gap-2 py-3 rounded-xl border-2 text-sm font-bold transition-all ${
+            className={`flex items-center justify-center gap-2 py-3 rounded-xl border-2 text-sm font-bold ${
               loginRole === 'officer'
-                ? 'border-ukNavy bg-slate-100 text-ukNavy underline underline-offset-4 decoration-2'
-                : 'border-slate-500 text-slate-700 hover:bg-slate-50'
+                ? 'border-ukNavy bg-slate-100 text-ukNavy'
+                : 'border-ukBorder text-slate-700 hover:bg-slate-50'
             }`}
           >
             {loginRole === 'officer' ? (
@@ -85,7 +85,7 @@ export default function LoginModal({ onClose }) {
             value={loginName}
             onChange={(e) => setLoginName(e.target.value)}
             placeholder={loginRole === 'officer' ? defaultOfficerName : defaultCitizenName}
-            className="w-full rounded-xl border border-slate-500 bg-white px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-slate-600 focus:border-ukSaffron"
+            className="w-full rounded-xl border border-ukBorder bg-white px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-slate-600 focus:border-ukSaffron"
           />
         </div>
 
@@ -99,7 +99,7 @@ export default function LoginModal({ onClose }) {
             value={loginIdentifier}
             onChange={(e) => setLoginIdentifier(e.target.value)}
             placeholder={loginRole === 'officer' ? 'UK-OFF-1905' : '9876543210'}
-            className="w-full rounded-xl border border-slate-500 bg-white px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-slate-600 focus:border-ukSaffron"
+            className="w-full rounded-xl border border-ukBorder bg-white px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-slate-600 focus:border-ukSaffron"
           />
         </div>
 

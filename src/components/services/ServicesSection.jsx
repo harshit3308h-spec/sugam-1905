@@ -62,7 +62,7 @@ export default function ServicesSection() {
         <button
           type="button"
           onClick={() => navigateTo('home')}
-          className="inline-flex items-center gap-1.5 mb-5 px-3.5 py-2 rounded-lg bg-white border border-slate-500 hover:border-ukSaffron text-ukNavy hover:text-ukSaffron text-xs font-bold shadow-sm transition-colors"
+          className="inline-flex items-center gap-1.5 mb-5 px-3.5 py-2 rounded-lg bg-white border border-ukBorder hover:border-ukSaffron text-ukNavy hover:text-ukSaffron text-xs font-bold shadow-sm transition-colors"
         >
           <ArrowLeft className="w-4 h-4" aria-hidden="true" />
           <span>{t.infoModal.backToHome}</span>
@@ -96,7 +96,7 @@ export default function ServicesSection() {
 
         {/* Inline Portals Search Bar */}
         <div className="relative max-w-2xl mb-6">
-          <div className="search-focus-wrap flex items-stretch rounded-xl overflow-hidden border-2 border-slate-500 focus-within:border-ukSaffron focus-within:ring-2 focus-within:ring-ukSaffron focus-within:ring-offset-2 bg-white shadow-sm">
+          <div className="search-focus-wrap flex items-stretch rounded-xl overflow-hidden border-2 border-ukBorder focus-within:border-ukSaffron focus-within:ring-2 focus-within:ring-ukSaffron focus-within:ring-offset-2 bg-white shadow-sm">
             <div className="flex items-center pl-4 text-slate-600">
               <Search className="w-5 h-5" aria-hidden="true" />
             </div>
@@ -152,10 +152,10 @@ export default function ServicesSection() {
                 tabIndex={activePillar === 'all' ? 0 : -1}
                 onClick={() => setActivePillar('all')}
                 onKeyDown={(e) => handleTabKeyDown(e, 0)}
-                className={`inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold border transition-all ${
+                className={`inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold border transition-shadow ${
                   activePillar === 'all'
                     ? 'bg-ukNavy text-white border-ukNavy shadow-md underline underline-offset-4 decoration-2'
-                    : 'bg-white text-slate-700 border-slate-500 hover:border-ukSaffron hover:text-ukSaffron'
+                    : 'bg-white text-slate-700 border-ukBorder hover:border-ukSaffron hover:text-ukSaffron'
                 }`}
               >
                 <Layers className="w-4 h-4" aria-hidden="true" />
@@ -176,10 +176,10 @@ export default function ServicesSection() {
                     tabIndex={isSelected ? 0 : -1}
                     onClick={() => setActivePillar(pillar.id)}
                     onKeyDown={(e) => handleTabKeyDown(e, idx + 1)}
-                    className={`inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold border transition-all ${
+                    className={`inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold border transition-shadow ${
                       isSelected
                         ? 'bg-ukSaffron text-white border-ukSaffron shadow-md underline underline-offset-4 decoration-2'
-                        : 'bg-white text-slate-700 border-slate-500 hover:border-ukSaffron hover:text-ukSaffron'
+                        : 'bg-white text-slate-700 border-ukBorder hover:border-ukSaffron hover:text-ukSaffron'
                     }`}
                   >
                     <Icon className="w-4 h-4" aria-hidden="true" />
@@ -198,7 +198,7 @@ export default function ServicesSection() {
           aria-labelledby={`pillar-tab-${activePillar}`}
         >
           {filteredServices.length === 0 ? (
-            <div role="status" className="bg-white rounded-2xl border border-slate-500 p-10 text-center">
+            <div role="status" className="bg-white rounded-2xl border border-ukBorder p-10 text-center">
               <SearchX className="w-8 h-8 text-slate-600 mx-auto mb-2" aria-hidden="true" />
               <p className="text-slate-700 font-semibold">{t.pillars.noResults}</p>
               <button

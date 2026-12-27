@@ -90,10 +90,10 @@ export default function CertificateModal({ initialTab = 'verify', onClose }) {
             type="button"
             onClick={() => setActiveTab('verify')}
             aria-pressed={!isDownloadMode}
-            className={`inline-flex items-center gap-1.5 px-4 py-2 rounded-lg text-xs font-bold border-2 transition-colors ${
+            className={`inline-flex items-center gap-1.5 px-4 py-2 rounded-lg text-xs font-bold border-2 ${
               !isDownloadMode
                 ? 'bg-ukEmerald text-white border-ukEmerald underline underline-offset-4 decoration-2'
-                : 'bg-slate-100 text-ukNavy border-slate-500 hover:bg-slate-200'
+                : 'bg-slate-100 text-ukNavy border-ukBorder hover:bg-slate-200'
             }`}
           >
             <ShieldCheck className="w-4 h-4" aria-hidden="true" />
@@ -103,10 +103,10 @@ export default function CertificateModal({ initialTab = 'verify', onClose }) {
             type="button"
             onClick={() => setActiveTab('download')}
             aria-pressed={isDownloadMode}
-            className={`inline-flex items-center gap-1.5 px-4 py-2 rounded-lg text-xs font-bold border-2 transition-colors ${
+            className={`inline-flex items-center gap-1.5 px-4 py-2 rounded-lg text-xs font-bold border-2 ${
               isDownloadMode
                 ? 'bg-ukSaffron text-white border-ukSaffron underline underline-offset-4 decoration-2'
-                : 'bg-slate-100 text-ukNavy border-slate-500 hover:bg-slate-200'
+                : 'bg-slate-100 text-ukNavy border-ukBorder hover:bg-slate-200'
             }`}
           >
             <Download className="w-4 h-4" aria-hidden="true" />
@@ -134,7 +134,7 @@ export default function CertificateModal({ initialTab = 'verify', onClose }) {
             }}
             placeholder={t.certificateModal.inputPlaceholder}
             className={`flex-1 rounded-xl bg-white px-3.5 py-2.5 text-sm font-mono text-slate-900 placeholder:text-slate-600 focus:border-ukSaffron ${
-              certError ? 'border-2 border-rose-700' : 'border border-slate-500'
+              certError ? 'border-2 border-rose-700' : 'border border-ukBorder'
             }`}
           />
           <button
@@ -161,9 +161,9 @@ export default function CertificateModal({ initialTab = 'verify', onClose }) {
                   setCertError('');
                   setDownloadedId('');
                 }}
-                className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full font-mono font-bold border transition-colors ${
+                className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full font-mono font-bold border ${
                   isSelected
-                    ? 'bg-ukSaffron text-white border-ukSaffron underline underline-offset-2'
+                    ? 'bg-ukSaffron text-white border-ukSaffron'
                     : 'bg-orange-50 text-ukSaffron border-ukSaffron hover:bg-orange-100'
                 }`}
               >
@@ -202,7 +202,7 @@ export default function CertificateModal({ initialTab = 'verify', onClose }) {
                   {isDevanagari ? verifiedCert.type : verifiedCert.hindiType}
                 </p>
               </div>
-              <span className="font-mono text-xs font-extrabold text-ukNavy bg-white px-2.5 py-1 rounded border border-slate-500">
+              <span className="font-mono text-xs font-extrabold text-ukNavy bg-white px-2.5 py-1 rounded border border-ukBorder">
                 {verifiedCert.id}
               </span>
             </div>

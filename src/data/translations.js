@@ -571,7 +571,7 @@ export const TRANSLATIONS = {
       myComplaints: 'MY COMPLAINTS',
       cpgrams: 'LODGE CPGRAMS GRIEVANCE',
       manual: 'TRAINING MANUAL',
-      apuniSarkar: 'APUNI SARKAR SERVICES',
+      allServices: 'ALL STATE SERVICES',
     },
     hero: {
       badge: 'Digital Uttarakhand, Empowered Citizens',
@@ -663,7 +663,7 @@ export const TRANSLATIONS = {
       myComplaints: 'मेरी शिकायतें',
       cpgrams: 'CPGRAMS शिकायत दर्ज करें',
       manual: 'प्रशिक्षण पुस्तिका',
-      apuniSarkar: 'अपनी सरकार सेवाएं',
+      allServices: 'सभी राज्य सेवाएं',
     },
     hero: {
       badge: 'डिजिटल उत्तराखंड, सशक्त नागरिक',
@@ -755,7 +755,7 @@ export const TRANSLATIONS = {
       myComplaints: 'मेरी शिकायतें',
       cpgrams: 'CPGRAMS शिकायत',
       manual: 'जानकारी पुस्तिका',
-      apuniSarkar: 'अपुणी सरकार सेवा',
+      allServices: 'सब्बी राज्य सेवाएं',
     },
     hero: {
       badge: 'डिजिटल उत्तराखंड, मजबूत नागरिक',
@@ -847,7 +847,7 @@ export const TRANSLATIONS = {
       myComplaints: 'म्यार शिकायतें',
       cpgrams: 'CPGRAMS शिकायत',
       manual: 'प्रशिक्षण पुस्तिका',
-      apuniSarkar: 'अपुणि सरकार सेवा',
+      allServices: 'सब राज्य सेवाएं',
     },
     hero: {
       badge: 'डिजिटल उत्तराखंड, सशक्त नागरिक',
@@ -939,7 +939,7 @@ export const TRANSLATIONS = {
       myComplaints: 'मेरी शिकायतें',
       cpgrams: 'CPGRAMS शिकायत',
       manual: 'सहायता पुस्तिका',
-      apuniSarkar: 'अपनी सरकार सेवा',
+      allServices: 'सभी राज्य सेवाएं',
     },
     hero: {
       badge: 'डिजिटल उत्तराखंड, सशक्त नागरिक',
