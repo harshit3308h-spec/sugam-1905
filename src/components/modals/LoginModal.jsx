@@ -1,7 +1,7 @@
 // Demo login popup for testing Citizen and Officer (L1–L4) session states.
 
 import React, { useState } from 'react';
-import { X, User, Briefcase } from 'lucide-react';
+import { X, User, Briefcase, CheckCircle2 } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 
 export default function LoginModal({ onClose }) {
@@ -42,25 +42,35 @@ export default function LoginModal({ onClose }) {
           <button
             type="button"
             onClick={() => setLoginRole('citizen')}
+            aria-pressed={loginRole === 'citizen'}
             className={`flex items-center justify-center gap-2 py-3 rounded-xl border-2 text-sm font-bold transition-all ${
               loginRole === 'citizen'
-                ? 'border-ukSaffron bg-orange-50 text-ukSaffron'
-                : 'border-slate-200 text-slate-600'
+                ? 'border-ukSaffron bg-orange-50 text-ukSaffron underline underline-offset-4 decoration-2'
+                : 'border-slate-500 text-slate-700 hover:bg-slate-50'
             }`}
           >
-            <User className="w-4 h-4" aria-hidden="true" />
+            {loginRole === 'citizen' ? (
+              <CheckCircle2 className="w-4 h-4 shrink-0" aria-hidden="true" />
+            ) : (
+              <User className="w-4 h-4 shrink-0" aria-hidden="true" />
+            )}
             <span>{t.loginModal.citizenTab}</span>
           </button>
           <button
             type="button"
             onClick={() => setLoginRole('officer')}
+            aria-pressed={loginRole === 'officer'}
             className={`flex items-center justify-center gap-2 py-3 rounded-xl border-2 text-sm font-bold transition-all ${
               loginRole === 'officer'
-                ? 'border-ukNavy bg-slate-100 text-ukNavy'
-                : 'border-slate-200 text-slate-600'
+                ? 'border-ukNavy bg-slate-100 text-ukNavy underline underline-offset-4 decoration-2'
+                : 'border-slate-500 text-slate-700 hover:bg-slate-50'
             }`}
           >
-            <Briefcase className="w-4 h-4" aria-hidden="true" />
+            {loginRole === 'officer' ? (
+              <CheckCircle2 className="w-4 h-4 shrink-0" aria-hidden="true" />
+            ) : (
+              <Briefcase className="w-4 h-4 shrink-0" aria-hidden="true" />
+            )}
             <span>{t.loginModal.officerTab}</span>
           </button>
         </div>
@@ -75,7 +85,7 @@ export default function LoginModal({ onClose }) {
             value={loginName}
             onChange={(e) => setLoginName(e.target.value)}
             placeholder={loginRole === 'officer' ? defaultOfficerName : defaultCitizenName}
-            className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:border-ukSaffron focus:outline-none"
+            className="w-full rounded-xl border border-slate-500 bg-white px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-slate-600 focus:border-ukSaffron"
           />
         </div>
 
@@ -89,7 +99,7 @@ export default function LoginModal({ onClose }) {
             value={loginIdentifier}
             onChange={(e) => setLoginIdentifier(e.target.value)}
             placeholder={loginRole === 'officer' ? 'UK-OFF-1905' : '9876543210'}
-            className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:border-ukSaffron focus:outline-none"
+            className="w-full rounded-xl border border-slate-500 bg-white px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-slate-600 focus:border-ukSaffron"
           />
         </div>
 

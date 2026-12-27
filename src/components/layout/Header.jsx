@@ -93,7 +93,7 @@ export default function Header() {
                 <span className="text-lg sm:text-xl font-extrabold text-ukNavy tracking-tight group-hover:text-ukSaffron transition-colors">
                   {t.portalName}
                 </span>
-                <span className="hidden md:inline-block text-xs font-semibold px-2 py-0.5 rounded-full bg-emerald-50 text-ukEmerald border border-emerald-200">
+                <span className="hidden md:inline-block text-xs font-semibold px-2 py-0.5 rounded-full bg-emerald-50 text-ukEmerald border border-emerald-600">
                   {t.portalTag}
                 </span>
               </div>
@@ -173,7 +173,7 @@ export default function Header() {
               aria-label={t.common.toggleMenu}
               aria-expanded={mobileMenuOpen}
               aria-controls="mobile-nav"
-              className="p-2 rounded-md border border-slate-300 text-ukNavy hover:bg-slate-100"
+              className="p-2 rounded-md border border-slate-500 text-ukNavy hover:bg-slate-100"
             >
               {mobileMenuOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
             </button>
@@ -227,7 +227,7 @@ export default function Header() {
       </div>
 
       {/* Official Action Strip (Deep Navy with Saffron Accent) */}
-      <div className="bg-ukNavy text-white border-t-2 border-ukSaffron">
+      <div className="bg-ukNavy text-white border-t-2 border-ukSaffronLight">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div
             className="flex flex-wrap items-center justify-between gap-1 py-1.5 text-xs font-bold"
@@ -237,6 +237,7 @@ export default function Header() {
             }}
           >
             {actionItems.map(({ id, label, Icon }) => {
+              const isActive = activeAction === id;
               const isHighlighted = highlightedAction === id;
               return (
                 <button
@@ -255,10 +256,14 @@ export default function Header() {
                   onPointerDown={() => setPressedAction(id)}
                   onPointerUp={() => setPressedAction((prev) => (prev === id ? null : prev))}
                   onPointerCancel={() => setPressedAction((prev) => (prev === id ? null : prev))}
-                  aria-current={id === 'apuniSarkar' && activePage === 'portals' ? 'page' : undefined}
-                  className={`inline-flex items-center gap-1.5 px-3 py-2 rounded ${
-                    isHighlighted ? 'bg-ukSaffron text-white' : 'text-white'
-                  }`}
+                  aria-current={
+                    isActive ? (id === 'apuniSarkar' && activePage === 'portals' ? 'page' : 'true') : undefined
+                  }
+                  className={`inline-flex items-center gap-1.5 px-3 py-2 rounded border ${
+                    isHighlighted
+                      ? 'bg-ukSaffron text-white border-ukSaffronLight'
+                      : 'text-white border-transparent'
+                  } ${isActive ? 'underline underline-offset-4 decoration-2' : ''}`}
                 >
                   <Icon
                     className={`w-4 h-4 ${isHighlighted ? 'text-white' : 'text-ukSaffronLight'}`}

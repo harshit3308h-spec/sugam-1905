@@ -9,6 +9,8 @@ import {
   ArrowLeft,
   ClipboardCheck,
   Building2,
+  AlertCircle,
+  Circle,
 } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import {
@@ -47,25 +49,37 @@ export default function RegisterComplaintForm() {
   const [step, setStep] = useState(1);
   const [formData, setFormData] = useState(EMPTY_FORM);
   const [formError, setFormError] = useState('');
+  const [errorField, setErrorField] = useState(null);
   const [submittedComplaint, setSubmittedComplaint] = useState(null);
   const fileInputRef = useRef(null);
 
   const selectedCategory =
     GRIEVANCE_CATEGORIES.find((c) => c.id === formData.categoryId) || GRIEVANCE_CATEGORIES[0];
 
+  const clearFieldError = (field) => {
+    if (errorField === field || (errorField === 'subjectOrDesc' && (field === 'subject' || field === 'description'))) {
+      setFormError('');
+      setErrorField(null);
+    }
+  };
+
   const handleNextStep = () => {
     setFormError('');
+    setErrorField(null);
     if (step === 2) {
       if (!formData.citizenName.trim()) {
         setFormError(t.grievanceExtra.errorName);
+        setErrorField('citizenName');
         return;
       }
       if (!/^\d{10}$/.test(formData.mobile.trim())) {
         setFormError(t.grievanceExtra.errorMobile);
+        setErrorField('mobile');
         return;
       }
       if (!formData.address.trim()) {
         setFormError(t.grievanceExtra.errorAddress);
+        setErrorField('address');
         return;
       }
     }
@@ -76,12 +90,15 @@ export default function RegisterComplaintForm() {
   const handleSubmitComplaint = (e) => {
     e.preventDefault();
     setFormError('');
+    setErrorField(null);
     if (!formData.subject.trim() || !formData.description.trim()) {
       setFormError(t.grievanceExtra.errorSubjectDesc);
+      setErrorField(!formData.subject.trim() && !formData.description.trim() ? 'subjectOrDesc' : (!formData.subject.trim() ? 'subject' : 'description'));
       return;
     }
     if (!formData.declared) {
       setFormError(t.grievanceExtra.errorDeclaration);
+      setErrorField('declared');
       return;
     }
 
@@ -128,7 +145,7 @@ export default function RegisterComplaintForm() {
 
       {/* Success Confirmation Banner */}
       {submittedComplaint && (
-        <div className="mb-6 p-5 rounded-xl bg-white border-2 border-ukEmerald shadow-md">
+        <div role="status" className="mb-6 p-5 rounded-xl bg-white border-2 border-ukEmerald shadow-md">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div className="flex items-start gap-3">
               <CheckCircle2 className="w-7 h-7 text-ukEmerald shrink-0" aria-hidden="true" />
@@ -138,11 +155,11 @@ export default function RegisterComplaintForm() {
                 </h3>
                 <p className="text-sm text-slate-600 mt-0.5">
                   {t.grievanceExtra.trackingIdLabel}{' '}
-                  <span className="font-mono font-extrabold text-ukSaffron bg-orange-50 px-2 py-0.5 rounded border border-orange-200">
+                  <span className="font-mono font-extrabold text-ukSaffron bg-orange-50 px-2 py-0.5 rounded border border-ukSaffron">
                     {submittedComplaint.id}
                   </span>
                 </p>
-                <p className="text-xs text-slate-500 mt-1">
+                <p className="text-xs text-slate-600 mt-1">
                   {t.grievanceExtra.routedTo}{' '}
                   {getDepartmentDisplay(submittedComplaint.department, isDevanagari)} (
                   {getDistrictDisplay(submittedComplaint.district, isDevanagari)})
@@ -165,30 +182,62 @@ export default function RegisterComplaintForm() {
       )}
 
       {/* 3-Step Progress Indicator */}
-      <div className="grid grid-cols-3 gap-2 sm:gap-4 mb-6">
+      <ol
+        aria-label={t.grievanceExtra.stepsAriaLabel}
+        className="grid grid-cols-3 gap-2 sm:gap-4 mb-6"
+      >
         {[
           { id: 1, label: t.grievance.step1 },
           { id: 2, label: t.grievance.step2 },
           { id: 3, label: t.grievance.step3 },
-        ].map((s) => (
-          <div
-            key={s.id}
-            className={`p-3 rounded-xl border text-xs sm:text-sm font-bold text-center transition-colors ${
-              step === s.id
-                ? 'bg-ukNavy text-white border-ukNavy'
-                : step > s.id
-                  ? 'bg-emerald-50 text-ukEmerald border-emerald-300'
-                  : 'bg-white text-slate-500 border-slate-200'
-            }`}
-          >
-            {s.label}
-          </div>
-        ))}
-      </div>
+        ].map((s) => {
+          const isCurrent = step === s.id;
+          const isDone = step > s.id;
+          return (
+            <li
+              key={s.id}
+              aria-current={isCurrent ? 'step' : undefined}
+              className={`p-3 rounded-xl border-2 text-xs sm:text-sm font-bold text-center transition-colors flex flex-col items-center justify-center gap-1 ${
+                isCurrent
+                  ? 'bg-ukNavy text-white border-ukNavy'
+                  : isDone
+                    ? 'bg-emerald-50 text-ukEmerald border-ukEmerald'
+                    : 'bg-white text-slate-600 border-slate-500'
+              }`}
+            >
+              <span>{s.label}</span>
+              <span className="inline-flex items-center gap-1 text-[11px] font-semibold">
+                {isDone ? (
+                  <>
+                    <CheckCircle2 className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                    <span>{t.grievanceExtra.stepDone}</span>
+                  </>
+                ) : isCurrent ? (
+                  <span className="hc-step-badge px-2 py-0.5 rounded bg-ukSaffron text-white text-[10px] uppercase tracking-wider">
+                    {t.grievanceExtra.stepCurrent}
+                  </span>
+                ) : (
+                  <>
+                    <Circle className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                    <span>{t.grievanceExtra.stepPending}</span>
+                  </>
+                )}
+              </span>
+            </li>
+          );
+        })}
+      </ol>
 
       {formError && (
-        <div role="alert" className="mb-4 p-3 rounded-lg bg-rose-50 border border-rose-300 text-rose-800 text-sm font-semibold">
-          {formError}
+        <div
+          id="complaint-form-error"
+          role="alert"
+          className="mb-4 p-3 rounded-lg bg-rose-50 border-2 border-rose-700 text-rose-900 text-sm font-semibold flex items-start gap-2.5"
+        >
+          <AlertCircle className="w-5 h-5 text-rose-700 shrink-0 mt-0.5" aria-hidden="true" />
+          <span>
+            <strong>{t.common.errorPrefix}</strong> {formError}
+          </span>
         </div>
       )}
 
@@ -205,7 +254,7 @@ export default function RegisterComplaintForm() {
                 aria-required="true"
                 value={formData.district}
                 onChange={(e) => setFormData({ ...formData, district: e.target.value })}
-                className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm font-medium text-slate-900 focus:border-ukSaffron focus:outline-none"
+                className="w-full rounded-xl border border-slate-500 bg-white px-3.5 py-2.5 text-sm font-medium text-slate-900 focus:border-ukSaffron"
               >
                 {UTTARAKHAND_DISTRICTS.map((dist) => (
                   <option key={dist} value={dist}>
@@ -224,7 +273,7 @@ export default function RegisterComplaintForm() {
                 aria-required="true"
                 value={formData.categoryId}
                 onChange={(e) => setFormData({ ...formData, categoryId: e.target.value })}
-                className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm font-medium text-slate-900 focus:border-ukSaffron focus:outline-none"
+                className="w-full rounded-xl border border-slate-500 bg-white px-3.5 py-2.5 text-sm font-medium text-slate-900 focus:border-ukSaffron"
               >
                 {GRIEVANCE_CATEGORIES.map((cat) => (
                   <option key={cat.id} value={cat.id}>
@@ -237,7 +286,7 @@ export default function RegisterComplaintForm() {
             <div className="md:col-span-2 bg-white p-4 rounded-xl border border-slate-200 flex items-center gap-3">
               <Building2 className="w-5 h-5 text-ukSaffron shrink-0" aria-hidden="true" />
               <div className="text-sm">
-                <span className="text-slate-500">{t.grievance.departmentLabel}: </span>
+                <span className="text-slate-600">{t.grievance.departmentLabel}: </span>
                 <strong className="text-ukNavy">
                   {isDevanagari ? selectedCategory.hindiDepartment : selectedCategory.department}
                 </strong>
@@ -258,10 +307,17 @@ export default function RegisterComplaintForm() {
                 type="text"
                 autoComplete="name"
                 aria-required="true"
+                aria-invalid={errorField === 'citizenName' || undefined}
+                aria-describedby={errorField === 'citizenName' ? 'complaint-form-error' : undefined}
                 value={formData.citizenName}
-                onChange={(e) => setFormData({ ...formData, citizenName: e.target.value })}
+                onChange={(e) => {
+                  setFormData({ ...formData, citizenName: e.target.value });
+                  clearFieldError('citizenName');
+                }}
                 placeholder={t.grievanceExtra.namePlaceholder}
-                className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm focus:border-ukSaffron focus:outline-none"
+                className={`w-full rounded-xl bg-white px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-slate-600 focus:border-ukSaffron ${
+                  errorField === 'citizenName' ? 'border-2 border-rose-700' : 'border border-slate-500'
+                }`}
               />
             </div>
 
@@ -275,13 +331,16 @@ export default function RegisterComplaintForm() {
                 inputMode="numeric"
                 autoComplete="tel"
                 aria-required="true"
+                aria-invalid={errorField === 'mobile' || undefined}
+                aria-describedby={errorField === 'mobile' ? 'complaint-form-error' : undefined}
                 value={formData.mobile}
-                onChange={(e) =>
+                onChange={(e) => {
                   setFormData({
                     ...formData,
                     mobile: e.target.value.replace(/\D/g, '').slice(0, 10),
-                  })
-                }
+                  });
+                  clearFieldError('mobile');
+                }}
                 onPaste={(e) => {
                   const pasted = e.clipboardData.getData('text').replace(/\D/g, '');
                   if (!pasted) return;
@@ -290,9 +349,12 @@ export default function RegisterComplaintForm() {
                     ...formData,
                     mobile: pasted.length > 10 ? pasted.slice(-10) : pasted,
                   });
+                  clearFieldError('mobile');
                 }}
                 placeholder={t.grievanceExtra.mobilePlaceholder}
-                className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm focus:border-ukSaffron focus:outline-none"
+                className={`w-full rounded-xl bg-white px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-slate-600 focus:border-ukSaffron ${
+                  errorField === 'mobile' ? 'border-2 border-rose-700' : 'border border-slate-500'
+                }`}
               />
             </div>
 
@@ -307,7 +369,7 @@ export default function RegisterComplaintForm() {
                 value={formData.email}
                 onChange={(e) => setFormData({ ...formData, email: e.target.value })}
                 placeholder={t.grievanceExtra.emailPlaceholder}
-                className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm focus:border-ukSaffron focus:outline-none"
+                className="w-full rounded-xl border border-slate-500 bg-white px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-slate-600 focus:border-ukSaffron"
               />
             </div>
 
@@ -320,10 +382,17 @@ export default function RegisterComplaintForm() {
                 type="text"
                 autoComplete="street-address"
                 aria-required="true"
+                aria-invalid={errorField === 'address' || undefined}
+                aria-describedby={errorField === 'address' ? 'complaint-form-error' : undefined}
                 value={formData.address}
-                onChange={(e) => setFormData({ ...formData, address: e.target.value })}
+                onChange={(e) => {
+                  setFormData({ ...formData, address: e.target.value });
+                  clearFieldError('address');
+                }}
                 placeholder={t.grievanceExtra.addressPlaceholder}
-                className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm focus:border-ukSaffron focus:outline-none"
+                className={`w-full rounded-xl bg-white px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-slate-600 focus:border-ukSaffron ${
+                  errorField === 'address' ? 'border-2 border-rose-700' : 'border border-slate-500'
+                }`}
               />
             </div>
           </div>
@@ -340,10 +409,21 @@ export default function RegisterComplaintForm() {
                 id="complaint-subject"
                 type="text"
                 aria-required="true"
+                aria-invalid={errorField === 'subject' || errorField === 'subjectOrDesc' || undefined}
+                aria-describedby={
+                  errorField === 'subject' || errorField === 'subjectOrDesc' ? 'complaint-form-error' : undefined
+                }
                 value={formData.subject}
-                onChange={(e) => setFormData({ ...formData, subject: e.target.value })}
+                onChange={(e) => {
+                  setFormData({ ...formData, subject: e.target.value });
+                  clearFieldError('subject');
+                }}
                 placeholder={t.grievanceExtra.subjectPlaceholder}
-                className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm focus:border-ukSaffron focus:outline-none"
+                className={`w-full rounded-xl bg-white px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-slate-600 focus:border-ukSaffron ${
+                  errorField === 'subject' || errorField === 'subjectOrDesc'
+                    ? 'border-2 border-rose-700'
+                    : 'border border-slate-500'
+                }`}
               />
             </div>
 
@@ -355,10 +435,23 @@ export default function RegisterComplaintForm() {
                 id="complaint-desc"
                 rows={4}
                 aria-required="true"
+                aria-invalid={errorField === 'description' || errorField === 'subjectOrDesc' || undefined}
+                aria-describedby={
+                  errorField === 'description' || errorField === 'subjectOrDesc'
+                    ? 'complaint-form-error'
+                    : undefined
+                }
                 value={formData.description}
-                onChange={(e) => setFormData({ ...formData, description: e.target.value })}
+                onChange={(e) => {
+                  setFormData({ ...formData, description: e.target.value });
+                  clearFieldError('description');
+                }}
                 placeholder={t.grievanceExtra.descriptionPlaceholder}
-                className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm focus:border-ukSaffron focus:outline-none"
+                className={`w-full rounded-xl bg-white px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-slate-600 focus:border-ukSaffron ${
+                  errorField === 'description' || errorField === 'subjectOrDesc'
+                    ? 'border-2 border-rose-700'
+                    : 'border border-slate-500'
+                }`}
               />
             </div>
 
@@ -366,7 +459,7 @@ export default function RegisterComplaintForm() {
               <label htmlFor="complaint-file" className="block text-sm font-bold text-ukNavy mb-1.5">
                 {t.grievance.uploadLabel}
               </label>
-              <div className="flex items-center gap-3 bg-white border border-dashed border-slate-300 rounded-xl p-3">
+              <div className="flex items-center gap-3 bg-white border border-dashed border-slate-500 rounded-xl p-3">
                 <Upload className="w-5 h-5 text-ukSaffron shrink-0" aria-hidden="true" />
                 <input
                   ref={fileInputRef}
@@ -378,7 +471,7 @@ export default function RegisterComplaintForm() {
                       attachmentName: e.target.files?.[0]?.name || '',
                     })
                   }
-                  className="text-xs sm:text-sm text-slate-600 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-bold file:bg-orange-50 file:text-ukSaffron hover:file:bg-orange-100"
+                  className="text-xs sm:text-sm text-slate-600 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border file:border-ukSaffron file:text-xs file:font-bold file:bg-orange-50 file:text-ukSaffron hover:file:bg-orange-100"
                 />
               </div>
             </div>
@@ -387,8 +480,13 @@ export default function RegisterComplaintForm() {
               <input
                 type="checkbox"
                 checked={formData.declared}
-                onChange={(e) => setFormData({ ...formData, declared: e.target.checked })}
-                className="mt-1 h-4 w-4 rounded border-slate-300 accent-ukSaffron"
+                aria-invalid={errorField === 'declared' || undefined}
+                aria-describedby={errorField === 'declared' ? 'complaint-form-error' : undefined}
+                onChange={(e) => {
+                  setFormData({ ...formData, declared: e.target.checked });
+                  clearFieldError('declared');
+                }}
+                className="mt-1 h-4 w-4 rounded border-slate-500 accent-ukSaffron"
               />
               <span className="font-medium">{t.grievance.declaration}</span>
             </label>
@@ -402,9 +500,10 @@ export default function RegisterComplaintForm() {
               type="button"
               onClick={() => {
                 setFormError('');
+                setErrorField(null);
                 setStep((prev) => prev - 1);
               }}
-              className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl border border-slate-300 bg-white hover:bg-slate-100 text-ukNavy text-sm font-bold"
+              className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl border border-slate-500 bg-white hover:bg-slate-100 text-ukNavy text-sm font-bold"
             >
               <ArrowLeft className="w-4 h-4" aria-hidden="true" />
               <span>{t.grievance.prevBtn}</span>

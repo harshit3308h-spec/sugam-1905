@@ -33,14 +33,14 @@ export default function ServiceDetailModal({ service, onClose }) {
       {/* Body */}
       <div className="p-6 space-y-5">
         <div>
-          <h4 className="text-xs font-extrabold uppercase tracking-wider text-slate-500 mb-1">
+          <h4 className="text-xs font-extrabold uppercase tracking-wider text-slate-600 mb-1">
             {t.serviceModal.purposeTitle}
           </h4>
           <p className="text-sm text-slate-700 leading-relaxed">{localized.purpose}</p>
         </div>
 
         {/* Affidavit Status Callout */}
-        <div className="p-4 rounded-xl bg-emerald-50 border border-emerald-200 flex items-start gap-3">
+        <div className="p-4 rounded-xl bg-emerald-50 border border-ukEmerald flex items-start gap-3">
           <ShieldCheck className="w-5 h-5 text-ukEmerald shrink-0 mt-0.5" aria-hidden="true" />
           <div className="text-sm text-emerald-950">
             <strong className="block">{t.serviceModal.noAffidavitTitle}</strong>
@@ -50,7 +50,7 @@ export default function ServiceDetailModal({ service, onClose }) {
 
         {/* Required Documents Upfront */}
         <div>
-          <h4 className="text-xs font-extrabold uppercase tracking-wider text-slate-500 mb-2">
+          <h4 className="text-xs font-extrabold uppercase tracking-wider text-slate-600 mb-2">
             {t.serviceModal.documentsTitle}
           </h4>
           <ul className="space-y-2">
@@ -64,7 +64,7 @@ export default function ServiceDetailModal({ service, onClose }) {
         </div>
 
         {/* Expected SLA & Official Domain Flex Box */}
-        <div className="text-xs text-slate-500 flex flex-wrap items-center justify-between gap-2 bg-slate-50 p-3 rounded-xl border border-slate-200">
+        <div className="text-xs text-slate-600 flex flex-wrap items-center justify-between gap-2 bg-slate-50 p-3 rounded-xl border border-slate-200">
           <span>
             <strong>{t.serviceModal.expectedSla}</strong> {localized.sla}
           </span>

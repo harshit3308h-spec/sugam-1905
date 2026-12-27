@@ -9,6 +9,7 @@ import {
   MapPin,
   Clock,
   Paperclip,
+  AlertCircle,
 } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import { getDistrictDisplay, getDepartmentDisplay } from '../../data/complaints';
@@ -64,7 +65,7 @@ export default function TrackComplaintPanel() {
           value={trackInput}
           onChange={(e) => setTrackInput(e.target.value)}
           placeholder={t.grievance.trackPlaceholder}
-          className="flex-1 rounded-xl border border-slate-300 bg-white px-4 py-3 text-sm font-medium focus:border-ukSaffron focus:outline-none"
+          className="flex-1 rounded-xl border border-slate-500 bg-white px-4 py-3 text-sm font-medium text-slate-900 placeholder:text-slate-600 focus:border-ukSaffron"
         />
         <button
           type="submit"
@@ -88,13 +89,17 @@ export default function TrackComplaintPanel() {
                 setTrackedId(item.id);
                 setTrackInput(item.id);
               }}
-              className={`px-3 py-1.5 rounded-full text-xs font-mono font-bold border transition-colors ${
+              aria-pressed={isSelected}
+              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-mono font-bold border transition-colors ${
                 isSelected
-                  ? 'bg-ukSaffron text-white border-ukSaffron shadow-sm'
-                  : 'bg-white text-ukNavy border-slate-300 hover:border-ukSaffron'
+                  ? 'bg-ukSaffron text-white border-ukSaffron shadow-sm underline underline-offset-2'
+                  : 'bg-white text-ukNavy border-slate-500 hover:border-ukSaffron'
               }`}
             >
-              {item.id} ({getDistrictDisplay(item.district, isDevanagari)})
+              {isSelected && <CheckCircle2 className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />}
+              <span>
+                {item.id} ({getDistrictDisplay(item.district, isDevanagari)})
+              </span>
             </button>
           );
         })}
@@ -116,14 +121,20 @@ export default function TrackComplaintPanel() {
             <div className="flex flex-col md:flex-row md:items-start justify-between gap-4 border-b border-slate-100 pb-4">
               <div>
                 <div className="flex items-center gap-2 flex-wrap">
-                  <span className="font-mono text-sm font-extrabold text-ukSaffron bg-orange-50 px-2.5 py-0.5 rounded border border-orange-200">
+                  <span className="font-mono text-sm font-extrabold text-ukSaffron bg-orange-50 px-2.5 py-0.5 rounded border border-ukSaffron">
                     {activeComplaint.id}
                   </span>
-                  <span className="inline-flex items-center gap-1 text-xs font-bold px-2.5 py-0.5 rounded-full bg-emerald-50 text-ukEmerald border border-emerald-200">
-                    {activeComplaint.stage === 4
-                      ? t.grievanceExtra.statusResolved
-                      : t.grievanceExtra.statusInProgress}
-                  </span>
+                  {activeComplaint.stage === 4 ? (
+                    <span className="inline-flex items-center gap-1 text-xs font-bold px-2.5 py-0.5 rounded-full bg-emerald-50 text-ukEmerald border border-ukEmerald">
+                      <CheckCircle2 className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                      <span>{t.grievanceExtra.statusResolved}</span>
+                    </span>
+                  ) : (
+                    <span className="inline-flex items-center gap-1 text-xs font-bold px-2.5 py-0.5 rounded-full bg-sky-50 text-sky-800 border border-sky-700">
+                      <Clock className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                      <span>{t.grievanceExtra.statusInProgress}</span>
+                    </span>
+                  )}
                 </div>
                 <h3 className="text-lg font-extrabold text-ukNavy mt-2">
                   {displaySubject}
@@ -158,43 +169,48 @@ export default function TrackComplaintPanel() {
 
             {/* 4-Stage Visual Timeline */}
             <div>
-              <h4 className="text-xs font-bold uppercase tracking-wider text-slate-500 mb-4">
+              <h4 className="text-xs font-bold uppercase tracking-wider text-slate-600 mb-4">
                 {t.grievanceExtra.timelineHeading}
               </h4>
-              <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
+              <ol className="grid grid-cols-1 sm:grid-cols-4 gap-3">
                 {stages.map((st) => {
                   const completed = activeComplaint.stage >= st.num;
                   const current = activeComplaint.stage === st.num;
                   return (
-                    <div
+                    <li
                       key={st.num}
+                      aria-current={current ? 'step' : undefined}
                       className={`p-3.5 rounded-xl border-2 flex items-center sm:flex-col sm:text-center gap-3 transition-all ${
                         completed
                           ? 'bg-emerald-50 border-ukEmerald text-emerald-950'
-                          : 'bg-slate-50 border-slate-200 text-slate-600'
+                          : 'bg-slate-50 border-slate-400 text-slate-700'
                       }`}
                     >
                       <div
-                        className={`w-8 h-8 rounded-full flex items-center justify-center font-extrabold text-sm shrink-0 ${
+                        className={`hc-step-circle w-8 h-8 rounded-full flex items-center justify-center font-extrabold text-sm shrink-0 ${
                           completed
                             ? 'bg-ukEmerald text-white'
-                            : 'bg-slate-200 text-slate-700'
+                            : 'bg-slate-200 text-slate-700 border-2 border-slate-500'
                         }`}
                       >
                         {completed ? <CheckCircle2 className="w-5 h-5" aria-hidden="true" /> : st.num}
                       </div>
                       <div>
                         <p className="text-xs sm:text-sm font-bold">{st.label}</p>
-                        {current && (
-                          <span className="inline-block mt-1 text-[10px] font-extrabold uppercase tracking-wider px-2 py-0.5 rounded bg-ukSaffron text-white">
+                        {current ? (
+                          <span className="hc-step-badge inline-block mt-1 text-[10px] font-extrabold uppercase tracking-wider px-2 py-0.5 rounded bg-ukSaffron text-white">
                             {t.grievanceExtra.currentStage}
+                          </span>
+                        ) : (
+                          <span className="inline-block mt-1 text-[11px] font-semibold">
+                            {completed ? t.grievanceExtra.stageCompleted : t.grievanceExtra.stagePending}
                           </span>
                         )}
                       </div>
-                    </div>
+                    </li>
                   );
                 })}
-              </div>
+              </ol>
             </div>
 
             {/* Officer Action Note & Survey CTA */}
@@ -217,8 +233,10 @@ export default function TrackComplaintPanel() {
           </div>
         );
       })() : (
-        <div role="status" className="bg-white rounded-xl border border-slate-200 p-8 text-center">
-          <p className="text-sm font-semibold text-slate-600">
+        <div role="status" className="bg-rose-50 rounded-xl border-2 border-rose-700 p-8 text-center">
+          <AlertCircle className="w-7 h-7 text-rose-700 mx-auto mb-2" aria-hidden="true" />
+          <p className="text-sm font-semibold text-rose-900">
+            <strong>{t.grievanceExtra.notFoundLabel}</strong>{' '}
             {t.grievanceExtra.notFoundPrefix} <strong className="text-ukNavy">{trackedId}</strong>.{' '}
             {t.grievanceExtra.notFoundSuffix}
           </p>

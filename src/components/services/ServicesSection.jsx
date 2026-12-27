@@ -16,6 +16,7 @@ import {
   Search,
   X,
   ExternalLink,
+  SearchX,
 } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import { PILLARS, SERVICES, getLocalizedService } from '../../data/services';
@@ -61,7 +62,7 @@ export default function ServicesSection() {
         <button
           type="button"
           onClick={() => navigateTo('home')}
-          className="inline-flex items-center gap-1.5 mb-5 px-3.5 py-2 rounded-lg bg-white border border-slate-300 hover:border-ukSaffron text-ukNavy hover:text-ukSaffron text-xs font-bold shadow-sm transition-colors"
+          className="inline-flex items-center gap-1.5 mb-5 px-3.5 py-2 rounded-lg bg-white border border-slate-500 hover:border-ukSaffron text-ukNavy hover:text-ukSaffron text-xs font-bold shadow-sm transition-colors"
         >
           <ArrowLeft className="w-4 h-4" aria-hidden="true" />
           <span>{t.infoModal.backToHome}</span>
@@ -85,7 +86,7 @@ export default function ServicesSection() {
               <button
                 type="button"
                 onClick={() => setSearchQuery('')}
-                className="ml-2 px-2.5 py-1 rounded bg-orange-100 text-ukSaffron hover:bg-orange-200 font-bold"
+                className="ml-2 px-2.5 py-1 rounded bg-orange-100 text-ukSaffron hover:bg-orange-200 hover:text-ukSaffronDark font-bold border border-ukSaffron"
               >
                 {t.pillars.clearSearch}
               </button>
@@ -95,7 +96,7 @@ export default function ServicesSection() {
 
         {/* Inline Portals Search Bar */}
         <div className="relative max-w-2xl mb-6">
-          <div className="flex items-stretch rounded-xl overflow-hidden border-2 border-slate-300 focus-within:border-ukSaffron bg-white shadow-sm">
+          <div className="search-focus-wrap flex items-stretch rounded-xl overflow-hidden border-2 border-slate-500 focus-within:border-ukSaffron focus-within:ring-2 focus-within:ring-ukSaffron focus-within:ring-offset-2 bg-white shadow-sm">
             <div className="flex items-center pl-4 text-slate-600">
               <Search className="w-5 h-5" aria-hidden="true" />
             </div>
@@ -153,8 +154,8 @@ export default function ServicesSection() {
                 onKeyDown={(e) => handleTabKeyDown(e, 0)}
                 className={`inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold border transition-all ${
                   activePillar === 'all'
-                    ? 'bg-ukNavy text-white border-ukNavy shadow-md'
-                    : 'bg-white text-slate-700 border-slate-300 hover:border-ukSaffron hover:text-ukSaffron'
+                    ? 'bg-ukNavy text-white border-ukNavy shadow-md underline underline-offset-4 decoration-2'
+                    : 'bg-white text-slate-700 border-slate-500 hover:border-ukSaffron hover:text-ukSaffron'
                 }`}
               >
                 <Layers className="w-4 h-4" aria-hidden="true" />
@@ -177,8 +178,8 @@ export default function ServicesSection() {
                     onKeyDown={(e) => handleTabKeyDown(e, idx + 1)}
                     className={`inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold border transition-all ${
                       isSelected
-                        ? 'bg-ukSaffron text-white border-ukSaffron shadow-md'
-                        : 'bg-white text-slate-700 border-slate-300 hover:border-ukSaffron hover:text-ukSaffron'
+                        ? 'bg-ukSaffron text-white border-ukSaffron shadow-md underline underline-offset-4 decoration-2'
+                        : 'bg-white text-slate-700 border-slate-500 hover:border-ukSaffron hover:text-ukSaffron'
                     }`}
                   >
                     <Icon className="w-4 h-4" aria-hidden="true" />
@@ -197,8 +198,9 @@ export default function ServicesSection() {
           aria-labelledby={`pillar-tab-${activePillar}`}
         >
           {filteredServices.length === 0 ? (
-            <div className="bg-white rounded-2xl border border-slate-200 p-10 text-center">
-              <p className="text-slate-600 font-semibold">{t.pillars.noResults}</p>
+            <div role="status" className="bg-white rounded-2xl border border-slate-500 p-10 text-center">
+              <SearchX className="w-8 h-8 text-slate-600 mx-auto mb-2" aria-hidden="true" />
+              <p className="text-slate-700 font-semibold">{t.pillars.noResults}</p>
               <button
                 type="button"
                 onClick={() => {
@@ -230,7 +232,7 @@ export default function ServicesSection() {
                           <span>{t.pillars[service.pillar]}</span>
                         </span>
                         {service.noAffidavit && (
-                          <span className="inline-flex items-center gap-1 text-[11px] font-bold px-2 py-1 rounded-lg bg-emerald-50 text-ukEmerald border border-emerald-200 shrink-0">
+                          <span className="inline-flex items-center gap-1 text-[11px] font-bold px-2 py-1 rounded-lg bg-emerald-50 text-ukEmerald border border-emerald-600 shrink-0">
                             <CheckCircle2 className="w-3.5 h-3.5" aria-hidden="true" />
                             <span>{t.pillars.noAffidavitBadge}</span>
                           </span>

@@ -58,23 +58,36 @@ export default function SurveyModal({ complaintId, onClose }) {
               {t.surveyModal.promptPrefix}
               {complaintId ? ` (${t.surveyModal.promptFor} ${complaintId})` : ''}?
             </p>
-            <div className="flex items-center justify-center gap-2 py-2">
-              {[1, 2, 3, 4, 5].map((num) => (
-                <button
-                  key={num}
-                  type="button"
-                  onClick={() => setRating(num)}
-                  aria-label={`${t.surveyModal.rateLabel} ${num} ${t.surveyModal.outOfFive}`}
-                  className="p-1.5 transition-transform hover:scale-110"
-                >
-                  <Star
-                    className={`w-9 h-9 ${
-                      num <= rating ? 'text-amber-700 fill-amber-700' : 'text-slate-500'
+            <div className="space-y-2">
+              <div
+                role="radiogroup"
+                aria-label={t.surveyModal.title}
+                className="flex items-center justify-center gap-2 py-2"
+              >
+                {[1, 2, 3, 4, 5].map((num) => (
+                  <button
+                    key={num}
+                    type="button"
+                    role="radio"
+                    aria-checked={num === rating}
+                    onClick={() => setRating(num)}
+                    aria-label={`${t.surveyModal.rateLabel} ${num} ${t.surveyModal.outOfFive}`}
+                    className={`p-1.5 rounded-lg border transition-transform hover:scale-110 ${
+                      num === rating ? 'border-amber-700 bg-amber-50' : 'border-transparent'
                     }`}
-                    aria-hidden="true"
-                  />
-                </button>
-              ))}
+                  >
+                    <Star
+                      className={`w-9 h-9 ${
+                        num <= rating ? 'text-amber-700 fill-amber-700' : 'text-slate-500'
+                      }`}
+                      aria-hidden="true"
+                    />
+                  </button>
+                ))}
+              </div>
+              <p className="text-center text-xs font-bold text-ukNavy">
+                {t.surveyModal.selectedRatingLabel} {rating} / 5
+              </p>
             </div>
             <div>
               <label htmlFor="survey-comment" className="block text-sm font-bold text-ukNavy mb-1">
@@ -86,7 +99,7 @@ export default function SurveyModal({ complaintId, onClose }) {
                 value={surveyComment}
                 onChange={(e) => setSurveyComment(e.target.value)}
                 placeholder={t.surveyModal.commentPlaceholder}
-                className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:border-ukSaffron focus:outline-none"
+                className="w-full rounded-xl border border-slate-500 bg-white px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-slate-600 focus:border-ukSaffron"
               />
             </div>
             <button

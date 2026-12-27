@@ -65,7 +65,7 @@ export default function WhatsAppModal({ onClose }) {
             <button
               type="button"
               onClick={onClose}
-              className="px-4 py-2 rounded-xl border border-slate-300 text-slate-700 text-xs font-bold hover:bg-slate-50"
+              className="px-4 py-2 rounded-xl border border-slate-500 text-slate-700 text-xs font-bold hover:bg-slate-50"
             >
               {t.common.close}
             </button>

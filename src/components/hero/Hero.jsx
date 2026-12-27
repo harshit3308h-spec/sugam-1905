@@ -13,6 +13,7 @@ import {
   CheckCircle2,
   X,
   ExternalLink,
+  SearchX,
 } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import { SERVICES, getLocalizedService } from '../../data/services';
@@ -103,7 +104,7 @@ export default function Hero() {
             <div className="relative" ref={searchBoxRef}>
               <form
                 onSubmit={handleSearchSubmit}
-                className="flex items-stretch shadow-md rounded-xl overflow-hidden border-2 border-ukNavy/20 focus-within:border-ukSaffron bg-white"
+                className="search-focus-wrap flex items-stretch shadow-md rounded-xl overflow-hidden border-2 border-slate-500 focus-within:border-ukSaffron focus-within:ring-2 focus-within:ring-ukSaffron focus-within:ring-offset-2 bg-white"
               >
                 <div className="flex items-center pl-4 text-slate-600">
                   <Search className="w-5 h-5" aria-hidden="true" />
@@ -166,7 +167,7 @@ export default function Hero() {
                             <p className="text-sm font-bold text-ukNavy group-hover:text-ukSaffron transition-colors truncate">
                               {localized.primaryName}
                             </p>
-                            <p className="text-xs text-slate-500 truncate">
+                            <p className="text-xs text-slate-600 truncate">
                               {localized.secondaryName} • {localized.department}
                             </p>
                           </button>
@@ -182,7 +183,7 @@ export default function Hero() {
                                     ? `${localized.primaryName} ${t.serviceModal.openOfficialSiteTitle}`
                                     : `Open ${localized.primaryName} ${t.serviceModal.openOfficialSiteTitle}`
                                 }
-                                className="text-[11px] font-semibold text-ukNavy hover:text-ukSaffron bg-slate-100 hover:bg-orange-100 border border-slate-200 hover:border-orange-300 px-2 py-1 rounded-md transition-all inline-flex items-center gap-1"
+                                className="text-[11px] font-semibold text-ukNavy hover:text-ukSaffron bg-slate-100 hover:bg-orange-100 border border-slate-500 hover:border-ukSaffron px-2 py-1 rounded-md transition-all inline-flex items-center gap-1"
                               >
                                 <span>{t.common.officialSite}</span>
                                 <ExternalLink className="w-3 h-3 text-ukSaffron" aria-hidden="true" />
@@ -201,7 +202,10 @@ export default function Hero() {
                       );
                     })
                   ) : (
-                    <div className="px-4 py-3 text-xs text-slate-500">{t.pillars.noResults}</div>
+                    <div className="px-4 py-3 text-xs text-slate-600 flex items-center gap-2">
+                      <SearchX className="w-4 h-4 text-slate-600 shrink-0" aria-hidden="true" />
+                      <span>{t.pillars.noResults}</span>
+                    </div>
                   )}
                 </div>
               )}
@@ -236,7 +240,7 @@ export default function Hero() {
               <button
                 type="button"
                 onClick={() => navigateTo('portals', { pillar: 'all' })}
-                className="flex flex-col items-center justify-center gap-1.5 p-3 rounded-xl bg-white hover:bg-orange-50 text-ukNavy border border-slate-300 hover:border-ukSaffron font-bold text-xs text-center shadow-sm transition-all"
+                className="flex flex-col items-center justify-center gap-1.5 p-3 rounded-xl bg-white hover:bg-orange-50 text-ukNavy border border-slate-500 hover:border-ukSaffron font-bold text-xs text-center shadow-sm transition-all"
               >
                 <Compass className="w-5 h-5 text-ukSaffron" aria-hidden="true" />
                 <span>{t.hero.quickExplore}</span>
@@ -245,7 +249,7 @@ export default function Hero() {
               <button
                 type="button"
                 onClick={() => setActiveModal({ type: 'certificate', tab: 'download' })}
-                className="flex flex-col items-center justify-center gap-1.5 p-3 rounded-xl bg-white hover:bg-emerald-50 text-ukNavy border border-slate-300 hover:border-ukEmerald font-bold text-xs text-center shadow-sm transition-all"
+                className="flex flex-col items-center justify-center gap-1.5 p-3 rounded-xl bg-white hover:bg-emerald-50 text-ukNavy border border-slate-500 hover:border-ukEmerald font-bold text-xs text-center shadow-sm transition-all"
               >
                 <Download className="w-5 h-5 text-ukEmerald" aria-hidden="true" />
                 <span>{t.hero.quickDownload}</span>
@@ -254,7 +258,7 @@ export default function Hero() {
               <button
                 type="button"
                 onClick={() => setActiveModal({ type: 'certificate', tab: 'verify' })}
-                className="col-span-2 sm:col-span-1 flex flex-col items-center justify-center gap-1.5 p-3 rounded-xl bg-white hover:bg-emerald-50 text-ukNavy border border-slate-300 hover:border-ukEmerald font-bold text-xs text-center shadow-sm transition-all"
+                className="col-span-2 sm:col-span-1 flex flex-col items-center justify-center gap-1.5 p-3 rounded-xl bg-white hover:bg-emerald-50 text-ukNavy border border-slate-500 hover:border-ukEmerald font-bold text-xs text-center shadow-sm transition-all"
               >
                 <ShieldCheck className="w-5 h-5 text-ukEmerald" aria-hidden="true" />
                 <span>{t.hero.quickVerify}</span>
@@ -278,19 +282,19 @@ export default function Hero() {
                   {t.hero.cmName}
                 </h2>
                 <p className="text-sm font-bold text-ukSaffron">{t.hero.cmRole}</p>
-                <p className="text-xs text-slate-500 mt-0.5">{t.hero.cmRoleEn}</p>
+                <p className="text-xs text-slate-600 mt-0.5">{t.hero.cmRoleEn}</p>
               </div>
             </div>
 
             <button
               type="button"
               onClick={() => setActiveModal({ type: 'whatsapp' })}
-              className="w-full text-left bg-emerald-50 hover:bg-emerald-100/80 border-2 border-emerald-300 rounded-2xl p-4 shadow-sm flex items-center gap-4 transition-all group"
+              className="w-full text-left bg-emerald-50 hover:bg-emerald-100/80 border-2 border-ukEmerald rounded-2xl p-4 shadow-sm flex items-center gap-4 transition-all group"
             >
               <WhatsAppQR size="w-20 h-20" />
               <div className="flex-1 min-w-0">
                 <div className="inline-flex items-center gap-1.5 text-xs font-extrabold text-ukEmerald uppercase tracking-wide mb-1">
-                  <MessageCircle className="w-4 h-4 fill-emerald-600 text-white" aria-hidden="true" />
+                  <MessageCircle className="w-4 h-4 fill-ukEmerald text-white" aria-hidden="true" />
                   <span>{t.common.whatsappBotLabel}</span>
                 </div>
                 <p className="text-sm font-bold text-ukNavy group-hover:text-ukEmerald transition-colors leading-snug">

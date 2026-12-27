@@ -8,7 +8,7 @@ export default function Footer() {
   const { t, setActiveModal, setGrievanceTab, navigateTo } = useApp();
 
   return (
-    <footer className="bg-ukNavyDark text-slate-200 border-t-4 border-ukSaffron">
+    <footer className="bg-ukNavyDark text-slate-200 border-t-4 border-ukSaffronLight">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10">
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-8">
           {/* Column 1: Official Address & Clickable Contacts */}

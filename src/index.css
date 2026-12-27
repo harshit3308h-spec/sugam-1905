@@ -2,13 +2,24 @@
 @tailwind components;
 @tailwind utilities;
 
+@layer base {
+  input::placeholder,
+  textarea::placeholder {
+    color: #475569; /* slate-600: 7.58:1 on white, 7.24:1 on slate-50 */
+    opacity: 1;
+  }
+}
+
 html {
   scroll-behavior: smooth;
 }
 
+/* Dual-ring focus indicator: inner white halo (>= 5.48:1 on navy/saffron/emerald)
+   + outer deep navy ring (>= 12:1 on light surfaces) so focus is always >= 3:1 */
 *:focus-visible {
-  outline: 3px solid #f47920;
+  outline: 3px solid #0f2942;
   outline-offset: 2px;
+  box-shadow: 0 0 0 2px #ffffff, 0 0 0 5px #0f2942;
 }
 
 /* Honor OS reduced-motion preference (WCAG 2.3.3 / smooth-scroll & pulsing icons) */
@@ -76,13 +87,37 @@ html.high-contrast textarea {
   border-color: #ffd600 !important;
 }
 
+html.high-contrast input[type='checkbox'] {
+  accent-color: #ffd600;
+}
+
+html.high-contrast input[type='file']::file-selector-button {
+  background-color: #ffd600 !important;
+  color: #000000 !important;
+  border: 1px solid #ffd600 !important;
+}
+
 html.high-contrast input::placeholder,
 html.high-contrast textarea::placeholder {
   color: #d1d5db !important;
   opacity: 1 !important;
 }
 
-/* General text & links */
+/* High-contrast dual-ring focus indicator & search wrapper focus ring */
+html.high-contrast *:focus-visible {
+  outline: 3px solid #ffd600 !important;
+  outline-offset: 2px !important;
+  box-shadow: 0 0 0 2px #000000, 0 0 0 5px #ffd600 !important;
+}
+
+html.high-contrast .search-focus-wrap:focus-within {
+  outline: 3px solid #ffd600 !important;
+  outline-offset: 2px !important;
+  border-color: #ffd600 !important;
+  box-shadow: none !important;
+}
+
+/* General text, links & icons */
 html.high-contrast p,
 html.high-contrast span,
 html.high-contrast h1,
@@ -91,7 +126,8 @@ html.high-contrast h3,
 html.high-contrast h4,
 html.high-contrast li,
 html.high-contrast label,
-html.high-contrast code {
+html.high-contrast code,
+html.high-contrast svg:not([role='img']) {
   color: #ffffff !important;
 }
 
@@ -99,6 +135,19 @@ html.high-contrast a,
 html.high-contrast button {
   color: #ffd600 !important;
   border-color: #ffd600 !important;
+}
+
+html.high-contrast :is(a, button) svg:not([role='img']) {
+  color: #ffd600 !important;
+}
+
+html.high-contrast svg.fill-amber-700 {
+  fill: #ffd600 !important;
+}
+
+html.high-contrast svg.fill-ukEmerald,
+html.high-contrast svg.fill-emerald-600 {
+  fill: none !important;
 }
 
 /* Filled action buttons, CTA links, and badges: yellow background with BLACK text & icons */
@@ -113,4 +162,32 @@ html.high-contrast :is(a, button, span):is(.bg-ukSaffron, .bg-ukSaffronDark, .bg
 html.high-contrast :is(a, button):is(.bg-ukSaffron, .bg-ukSaffronDark, .bg-ukSaffronLight, .bg-ukNavy, .bg-ukEmerald, .bg-yellow-400) span,
 html.high-contrast :is(a, button):is(.bg-ukSaffron, .bg-ukSaffronDark, .bg-ukSaffronLight, .bg-ukNavy, .bg-ukEmerald, .bg-yellow-400) svg {
   color: #000000 !important;
+}
+
+html.high-contrast :is(a, button):is(.bg-ukSaffron, .bg-ukSaffronDark, .bg-ukSaffronLight, .bg-ukNavy, .bg-ukEmerald, .bg-yellow-400) svg.fill-white {
+  fill: #000000 !important;
+}
+
+/* Current step/stage indicator in High Contrast (inverted yellow surface with black text) */
+html.high-contrast [aria-current='step'] {
+  background-color: #ffd600 !important;
+  color: #000000 !important;
+  border-color: #ffd600 !important;
+}
+
+html.high-contrast [aria-current='step'] p,
+html.high-contrast [aria-current='step'] span,
+html.high-contrast [aria-current='step'] svg {
+  color: #000000 !important;
+}
+
+html.high-contrast [aria-current='step'] .hc-step-badge,
+html.high-contrast [aria-current='step'] .hc-step-circle {
+  background-color: #000000 !important;
+  color: #ffd600 !important;
+  border-color: #000000 !important;
+}
+
+html.high-contrast [aria-current='step'] .hc-step-circle svg {
+  color: #ffd600 !important;
 }

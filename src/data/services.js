@@ -2,11 +2,11 @@
 // Each service stores English fields plus a `hi` block for Hindi/Devanagari display.
 
 export const PILLARS = [
-  { id: 'p1', key: 'p1', icon: 'FileCheck2', accent: 'text-ukSaffron bg-orange-50 border-orange-200' },
-  { id: 'p2', key: 'p2', icon: 'ShieldAlert', accent: 'text-rose-700 bg-rose-50 border-rose-200' },
-  { id: 'p3', key: 'p3', icon: 'Zap', accent: 'text-amber-700 bg-amber-50 border-amber-200' },
-  { id: 'p4', key: 'p4', icon: 'GraduationCap', accent: 'text-ukEmerald bg-emerald-50 border-emerald-200' },
-  { id: 'p5', key: 'p5', icon: 'Mountain', accent: 'text-sky-700 bg-sky-50 border-sky-200' },
+  { id: 'p1', key: 'p1', icon: 'FileCheck2', accent: 'text-ukSaffron bg-orange-50 border-orange-600' },
+  { id: 'p2', key: 'p2', icon: 'ShieldAlert', accent: 'text-rose-700 bg-rose-50 border-rose-600' },
+  { id: 'p3', key: 'p3', icon: 'Zap', accent: 'text-amber-700 bg-amber-50 border-amber-600' },
+  { id: 'p4', key: 'p4', icon: 'GraduationCap', accent: 'text-ukEmerald bg-emerald-50 border-emerald-600' },
+  { id: 'p5', key: 'p5', icon: 'Mountain', accent: 'text-sky-700 bg-sky-50 border-sky-600' },
 ];
 
 export const SERVICES = [

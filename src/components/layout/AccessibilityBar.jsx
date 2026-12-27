@@ -45,8 +45,8 @@ export default function AccessibilityBar() {
             aria-pressed={highContrast}
             className={`inline-flex items-center gap-1 px-2.5 py-1 rounded border transition-colors ${
               highContrast
-                ? 'bg-yellow-400 text-black border-yellow-300 font-bold'
-                : 'bg-slate-800 hover:bg-slate-700 text-slate-100 border-slate-600'
+                ? 'bg-yellow-400 text-black border-ukNavyDark font-bold'
+                : 'bg-slate-800 hover:bg-slate-700 text-slate-100 border-slate-400'
             }`}
           >
             <Contrast className="w-3.5 h-3.5" aria-hidden="true" />
@@ -55,7 +55,7 @@ export default function AccessibilityBar() {
 
           {/* Font Size Controls */}
           <div
-            className="inline-flex items-center rounded border border-slate-600 overflow-hidden bg-slate-800"
+            className="inline-flex items-center rounded border border-slate-400 overflow-hidden bg-slate-800"
             role="group"
             aria-label={t.common.fontSizeControls}
           >
@@ -63,8 +63,11 @@ export default function AccessibilityBar() {
               type="button"
               onClick={() => setFontScale('small')}
               aria-label={t.common.decreaseFont}
+              aria-pressed={fontScale === 'small'}
               className={`px-2 py-1 text-xs font-semibold transition-colors ${
-                fontScale === 'small' ? 'bg-ukSaffron text-white' : 'hover:bg-slate-700 text-slate-200'
+                fontScale === 'small'
+                  ? 'bg-ukSaffron text-white underline underline-offset-2 decoration-2 ring-1 ring-inset ring-ukSaffronLight'
+                  : 'hover:bg-slate-700 text-slate-200'
               }`}
             >
               A-
@@ -73,8 +76,11 @@ export default function AccessibilityBar() {
               type="button"
               onClick={() => setFontScale('normal')}
               aria-label={t.common.resetFont}
-              className={`px-2 py-1 text-xs font-semibold border-x border-slate-600 transition-colors ${
-                fontScale === 'normal' ? 'bg-ukSaffron text-white' : 'hover:bg-slate-700 text-slate-200'
+              aria-pressed={fontScale === 'normal'}
+              className={`px-2 py-1 text-xs font-semibold border-x border-slate-400 transition-colors ${
+                fontScale === 'normal'
+                  ? 'bg-ukSaffron text-white underline underline-offset-2 decoration-2 ring-1 ring-inset ring-ukSaffronLight'
+                  : 'hover:bg-slate-700 text-slate-200'
               }`}
             >
               A
@@ -83,8 +89,11 @@ export default function AccessibilityBar() {
               type="button"
               onClick={() => setFontScale('large')}
               aria-label={t.common.increaseFont}
+              aria-pressed={fontScale === 'large'}
               className={`px-2 py-1 text-xs font-semibold transition-colors ${
-                fontScale === 'large' ? 'bg-ukSaffron text-white' : 'hover:bg-slate-700 text-slate-200'
+                fontScale === 'large'
+                  ? 'bg-ukSaffron text-white underline underline-offset-2 decoration-2 ring-1 ring-inset ring-ukSaffronLight'
+                  : 'hover:bg-slate-700 text-slate-200'
               }`}
             >
               A+
@@ -92,7 +101,7 @@ export default function AccessibilityBar() {
           </div>
 
           {/* 5-Language Switcher */}
-          <div className="inline-flex items-center gap-1 bg-slate-800 border border-slate-600 rounded px-2 py-0.5">
+          <div className="inline-flex items-center gap-1 bg-slate-800 border border-slate-400 rounded px-2 py-0.5">
             <Globe className="w-3.5 h-3.5 text-ukSaffronLight" aria-hidden="true" />
             <label htmlFor="language-select" className="sr-only">
               {t.common.selectLanguage}
@@ -101,7 +110,7 @@ export default function AccessibilityBar() {
               id="language-select"
               value={lang}
               onChange={(e) => setLang(e.target.value)}
-              className="bg-slate-800 text-white text-xs font-medium py-0.5 pr-1 focus:outline-none cursor-pointer"
+              className="bg-slate-800 text-white text-xs font-medium py-0.5 pr-1 cursor-pointer rounded"
             >
               {LANGUAGES.map((item) => (
                 <option key={item.code} value={item.code} className="bg-ukNavyDark text-white">
@@ -113,7 +122,7 @@ export default function AccessibilityBar() {
 
           {/* Login / Logged-In Badge */}
           {user ? (
-            <div className="inline-flex items-center gap-2 bg-emerald-900/70 border border-emerald-500/50 rounded px-2.5 py-1">
+            <div className="inline-flex items-center gap-2 bg-emerald-900/70 border border-emerald-400 rounded px-2.5 py-1">
               <UserCheck className="w-3.5 h-3.5 text-emerald-300" aria-hidden="true" />
               <span className="font-semibold text-emerald-100">
                 {user.name} ({user.role === 'officer' ? t.common.roleOfficer : t.common.roleCitizen})
@@ -132,7 +141,7 @@ export default function AccessibilityBar() {
             <button
               type="button"
               onClick={() => setActiveModal({ type: 'login' })}
-              className="inline-flex items-center gap-1.5 bg-ukSaffron hover:bg-ukSaffronDark text-white font-bold px-3 py-1 rounded transition-colors"
+              className="inline-flex items-center gap-1.5 bg-ukSaffron hover:bg-ukSaffronDark text-white font-bold px-3 py-1 rounded border border-ukSaffronLight transition-colors"
             >
               <LogIn className="w-3.5 h-3.5" aria-hidden="true" />
               <span>{t.login}</span>
