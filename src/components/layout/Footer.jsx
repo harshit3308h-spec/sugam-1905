@@ -104,7 +104,7 @@ export default function Footer() {
                 <button
                   type="button"
                   onClick={() => navigateTo('portals', { pillar: 'all' })}
-                  className="font-bold text-ukSaffronLight hover:text-white underline underline-offset-2 transition-colors text-left"
+                  className="hover:text-ukSaffronLight transition-colors text-left"
                 >
                   {t.footer.essentialPortalsLink}
                 </button>
