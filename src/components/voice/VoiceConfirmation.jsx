@@ -11,6 +11,10 @@ import {
   Volume2,
   ClipboardList,
   AlertCircle,
+  Camera,
+  MapPin,
+  AlertTriangle,
+  Users,
 } from 'lucide-react';
 import { getVoiceDepartmentById } from '../../data/voiceDepartments';
 import { formatPhoneDisplay, getMorningCallbackWindow } from '../../utils/shareLink';
@@ -86,6 +90,35 @@ export default function VoiceConfirmation({
             </div>
           </div>
         </div>
+
+        {(submittedRecord.photoId || submittedRecord.location || submittedRecord.urgency === 'urgent' || submittedRecord.urgency === 'many') && (
+          <div className="flex flex-wrap items-center justify-center gap-2">
+            {submittedRecord.photoId && (
+              <span className="inline-flex items-center gap-1 px-3 py-1 rounded-full text-xs font-extrabold bg-amber-100 text-amber-950 border border-amber-500">
+                <Camera className="w-3.5 h-3.5" aria-hidden="true" />
+                <span>{vt.record.photoLabel}</span>
+              </span>
+            )}
+            {submittedRecord.location && (
+              <span className="inline-flex items-center gap-1 px-3 py-1 rounded-full text-xs font-extrabold bg-emerald-100 text-ukEmerald border border-ukEmerald">
+                <MapPin className="w-3.5 h-3.5" aria-hidden="true" />
+                <span>{vt.record.locationAdded}</span>
+              </span>
+            )}
+            {submittedRecord.urgency === 'urgent' && (
+              <span className="inline-flex items-center gap-1 px-3 py-1 rounded-full text-xs font-extrabold bg-rose-100 text-rose-900 border border-rose-700">
+                <AlertTriangle className="w-3.5 h-3.5" aria-hidden="true" />
+                <span>{vt.record.urgencyUrgent}</span>
+              </span>
+            )}
+            {submittedRecord.urgency === 'many' && (
+              <span className="inline-flex items-center gap-1 px-3 py-1 rounded-full text-xs font-extrabold bg-amber-100 text-amber-950 border border-amber-600">
+                <Users className="w-3.5 h-3.5" aria-hidden="true" />
+                <span>{vt.record.urgencyMany}</span>
+              </span>
+            )}
+          </div>
+        )}
 
         {storageFallback && (
           <div role="status" className="flex items-start gap-2 text-left rounded-xl bg-amber-50 border border-amber-400 p-3 text-xs font-semibold text-amber-950">

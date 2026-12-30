@@ -96,3 +96,21 @@ export async function deleteAudioClip(id) {
     return { ok: false, reason: err?.message || 'storage_error' };
   }
 }
+
+// Photo clips reuse the same IndexedDB object store with `voice-photo-...` keys
+// so existing v1 databases never require a blocking schema upgrade.
+export async function savePhotoClip(id, blob, meta = {}) {
+  return saveAudioClip(id, blob, {
+    ...meta,
+    kind: 'photo',
+    mimeType: meta.mimeType || blob?.type || 'image/jpeg',
+  });
+}
+
+export async function getPhotoClip(id) {
+  return getAudioClip(id);
+}
+
+export async function deletePhotoClip(id) {
+  return deleteAudioClip(id);
+}

@@ -16,14 +16,22 @@ import {
   RotateCcw,
   EyeOff,
   Save,
+  MapPin,
+  ExternalLink,
+  AlertTriangle,
+  Users,
 } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import { LANGUAGES } from '../../data/translations';
 import { VOICE_DEPARTMENTS, getVoiceDepartmentById } from '../../data/voiceDepartments';
 import { VOICE_TRANSLATIONS } from '../../data/voiceTranslations';
 import { formatPhoneDisplay, formatDuration } from '../../utils/shareLink';
-import { deleteAudioClip } from '../../utils/voiceStorage';
+import { deleteAudioClip, deletePhotoClip } from '../../utils/voiceStorage';
 import VoiceAudioPlayer from '../voice/VoiceAudioPlayer';
+import VoicePhotoViewer from '../voice/VoicePhotoViewer';
+
+const URGENCY_RANK = { urgent: 0, many: 1, one: 2 };
+const STATUS_RANK = { pending_morning_call: 0, called: 1, resolved: 2 };
 
 function statusToStage(callbackStatus) {
   if (callbackStatus === 'resolved') return 4;
@@ -70,17 +78,25 @@ export default function VoiceQueuePage() {
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
-    return voiceComplaints.filter((item) => {
-      if (statusFilter !== 'all' && item.callbackStatus !== statusFilter) return false;
-      if (deptFilter !== 'all' && item.categoryId !== deptFilter) return false;
-      if (q) {
-        const hit =
-          item.id.toLowerCase().includes(q) ||
-          (item.mobile || '').includes(q.replace(/\D/g, '') || q);
-        if (!hit) return false;
-      }
-      return true;
-    });
+    return voiceComplaints
+      .filter((item) => {
+        if (statusFilter !== 'all' && item.callbackStatus !== statusFilter) return false;
+        if (deptFilter !== 'all' && item.categoryId !== deptFilter) return false;
+        if (q) {
+          const hit =
+            item.id.toLowerCase().includes(q) ||
+            (item.mobile || '').includes(q.replace(/\D/g, '') || q);
+          if (!hit) return false;
+        }
+        return true;
+      })
+      .sort((a, b) => {
+        const sDiff = (STATUS_RANK[a.callbackStatus] ?? 9) - (STATUS_RANK[b.callbackStatus] ?? 9);
+        if (sDiff !== 0) return sDiff;
+        const uDiff = (URGENCY_RANK[a.urgency || 'one'] ?? 2) - (URGENCY_RANK[b.urgency || 'one'] ?? 2);
+        if (uDiff !== 0) return uDiff;
+        return (b.filedAt || '').localeCompare(a.filedAt || '');
+      });
   }, [voiceComplaints, statusFilter, deptFilter, search]);
 
   const handleStatusChange = (item, nextStatus) => {
@@ -108,6 +124,9 @@ export default function VoiceQueuePage() {
   const handleDelete = async (item) => {
     if (item.audioId) {
       await deleteAudioClip(item.audioId);
+    }
+    if (item.photoId) {
+      await deletePhotoClip(item.photoId);
     }
     deleteComplaint(item.id);
   };
@@ -276,6 +295,7 @@ export default function VoiceQueuePage() {
               ))}
             </select>
           </div>
+          <p className="text-[11px] font-semibold text-slate-600">{vt.care.sortUrgentHint}</p>
         </div>
 
         {/* Queue List */}
@@ -319,6 +339,18 @@ export default function VoiceQueuePage() {
                             {item.id}
                           </span>
                           {getStatusBadge(item.callbackStatus)}
+                          {item.urgency === 'urgent' && (
+                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-extrabold bg-rose-100 text-rose-900 border border-rose-700">
+                              <AlertTriangle className="w-3 h-3" aria-hidden="true" />
+                              <span>{vt.record.urgencyUrgent}</span>
+                            </span>
+                          )}
+                          {item.urgency === 'many' && (
+                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-extrabold bg-amber-100 text-amber-950 border border-amber-600">
+                              <Users className="w-3 h-3" aria-hidden="true" />
+                              <span>{vt.record.urgencyMany}</span>
+                            </span>
+                          )}
                           {item.isDemoSample && (
                             <span className="px-2 py-0.5 rounded-full text-[11px] font-extrabold bg-slate-200 text-slate-900 border border-slate-400">
                               {vt.care.sampleBadge}
@@ -370,6 +402,35 @@ export default function VoiceQueuePage() {
                     vt={vt}
                     compact
                   />
+
+                  {/* Citizen Photo + GPS Map Link (when provided) */}
+                  {(item.photoId || item.location) && (
+                    <div className="flex flex-wrap items-center gap-3">
+                      {item.photoId && (
+                        <VoicePhotoViewer
+                          photoId={item.photoId}
+                          sizeBytes={item.photoSizeBytes || 0}
+                          vt={vt}
+                          compact
+                        />
+                      )}
+                      {item.location && (
+                        <a
+                          href={`https://www.google.com/maps?q=${item.location.lat},${item.location.lng}`}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex items-center gap-2 px-3.5 py-2.5 rounded-xl bg-emerald-50 hover:bg-emerald-100 border-2 border-ukEmerald text-emerald-950 text-xs font-extrabold shadow-sm"
+                        >
+                          <MapPin className="w-4 h-4 text-ukEmerald shrink-0" aria-hidden="true" />
+                          <span>{vt.care.openInMapsBtn}</span>
+                          <span className="font-mono text-[11px] text-slate-700 hidden sm:inline">
+                            ({item.location.lat.toFixed(4)}, {item.location.lng.toFixed(4)})
+                          </span>
+                          <ExternalLink className="w-3.5 h-3.5 text-ukEmerald shrink-0" aria-hidden="true" />
+                        </a>
+                      )}
+                    </div>
+                  )}
 
                   {/* Status Switcher + Officer Note + Delete */}
                   <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 pt-2 border-t border-slate-100 items-end">

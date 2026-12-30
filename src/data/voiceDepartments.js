@@ -88,3 +88,16 @@ export const VOICE_DEPARTMENTS = [
 export function getVoiceDepartmentById(id) {
   return VOICE_DEPARTMENTS.find((d) => d.id === id) || VOICE_DEPARTMENTS[VOICE_DEPARTMENTS.length - 1];
 }
+
+// Physical field departments where a quick photo adds immediate diagnostic value before morning callback.
+export const PHOTO_RECOMMENDED_DEPT_IDS = new Set([
+  'electricity',
+  'water',
+  'roads',
+  'health',
+  'other',
+]);
+
+export function isPhotoRecommendedForDept(deptId) {
+  return PHOTO_RECOMMENDED_DEPT_IDS.has(deptId);
+}

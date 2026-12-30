@@ -18,7 +18,7 @@ import { useApp } from '../../context/AppContext';
 import { LANGUAGES } from '../../data/translations';
 import { GRIEVANCE_CATEGORIES } from '../../data/complaints';
 import { VOICE_TRANSLATIONS } from '../../data/voiceTranslations';
-import { saveAudioClip } from '../../utils/voiceStorage';
+import { saveAudioClip, savePhotoClip } from '../../utils/voiceStorage';
 import { speakText, stopSpeech, isSpeechSupported } from '../../utils/speech';
 import { formatPhoneDisplay } from '../../utils/shareLink';
 import UttarakhandEmblem from '../common/UttarakhandEmblem';
@@ -88,7 +88,14 @@ export default function VoiceComplaintPage() {
     }
   }, [step, autoSpeak, lang, vt, submittedRecord]);
 
-  const handleSubmitVoice = async ({ blob, mimeType, durationSec }) => {
+  const handleSubmitVoice = async ({
+    blob,
+    mimeType,
+    durationSec,
+    photo = null,
+    location = null,
+    urgency = 'one',
+  }) => {
     const newId = generateUniqueVoiceId(complaints);
     const audioId = `voice-audio-${newId}-${Date.now()}`;
     const cat =
@@ -101,7 +108,25 @@ export default function VoiceComplaintPage() {
       createdAt: new Date().toISOString(),
     });
     const usedFallback = !saveResult.ok;
-    setStorageFallback(usedFallback);
+
+    let photoId = null;
+    let photoSizeBytes = 0;
+    let photoFallback = false;
+    if (photo?.blob) {
+      const candidatePhotoId = `voice-photo-${newId}-${Date.now()}`;
+      const photoResult = await savePhotoClip(candidatePhotoId, photo.blob, {
+        mimeType: photo.mimeType,
+        createdAt: new Date().toISOString(),
+      });
+      if (photoResult.ok) {
+        photoId = candidatePhotoId;
+        photoSizeBytes = photo.sizeBytes || photo.blob.size || 0;
+      } else {
+        photoFallback = true;
+      }
+    }
+
+    setStorageFallback(usedFallback || photoFallback);
 
     const now = new Date();
     const filedDateEn = now.toLocaleDateString('en-IN', {
@@ -125,22 +150,28 @@ export default function VoiceComplaintPage() {
       audioId: usedFallback ? null : audioId,
       audioDurationSec: durationSec,
       audioMimeType: mimeType,
+      photoId,
+      photoSizeBytes,
+      location,
+      urgency,
       voiceLang: lang,
       categoryId: cat.id,
       callbackStatus: 'pending_morning_call',
-      district: 'Confirm on Call',
+      district: location ? `${location.lat.toFixed(4)}, ${location.lng.toFixed(4)}` : 'Confirm on Call',
       category: cat.label,
       department: cat.department,
       citizenName: `Voice Caller (${langMeta?.label || lang})`,
       mobile: phone,
-      address: 'To be confirmed during morning callback',
+      address: location
+        ? `GPS Pin: ${location.lat.toFixed(5)}, ${location.lng.toFixed(5)}`
+        : 'To be confirmed during morning callback',
       subject: `Voice Complaint — ${deptShortEn} (${durationSec}s)`,
       description: `Voice complaint recorded in ${langMeta?.label || lang} (${durationSec}s). Scheduled for morning callback on ${formatPhoneDisplay(phone)} between 9:00 AM and 12:00 PM.`,
       filedDate: filedDateEn,
       filedAt: now.toISOString(),
       stage: 1,
       officerNote: `Voice complaint queued for morning callback (9:00 AM – 12:00 PM) at ${formatPhoneDisplay(phone)}.`,
-      attachmentName: usedFallback ? null : `${newId}.audio`,
+      attachmentName: photoId ? `${newId}.jpg` : (usedFallback ? null : `${newId}.audio`),
       hi: {
         subject: `वॉइस शिकायत — ${deptShortHi} (${durationSec} सेकंड)`,
         description: `${langMeta?.native || lang} में रिकॉर्ड की गई वॉइस शिकायत (${durationSec} सेकंड)। सुबह 9:00 से 12:00 बजे के बीच ${formatPhoneDisplay(phone)} पर कॉलबैक निर्धारित।`,

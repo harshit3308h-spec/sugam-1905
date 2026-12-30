@@ -12,11 +12,15 @@ import {
   AlertCircle,
   Mic,
   Sunrise,
+  ExternalLink,
+  AlertTriangle,
+  Users,
 } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import { getDistrictDisplay, getDepartmentDisplay } from '../../data/complaints';
 import { VOICE_TRANSLATIONS } from '../../data/voiceTranslations';
 import VoiceAudioPlayer from '../voice/VoiceAudioPlayer';
+import VoicePhotoViewer from '../voice/VoicePhotoViewer';
 
 export default function TrackComplaintPanel() {
   const { t, lang, isDevanagari, complaints, trackedId, setTrackedId, setActiveModal } = useApp();
@@ -177,6 +181,42 @@ export default function TrackComplaintPanel() {
                       vt={vt}
                       compact
                     />
+                    {(activeComplaint.photoId || activeComplaint.location || activeComplaint.urgency === 'urgent' || activeComplaint.urgency === 'many') && (
+                      <div className="flex flex-wrap items-center gap-2 pt-1">
+                        {activeComplaint.urgency === 'urgent' && (
+                          <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-extrabold bg-rose-100 text-rose-900 border border-rose-700">
+                            <AlertTriangle className="w-3.5 h-3.5" aria-hidden="true" />
+                            <span>{vt.record.urgencyUrgent}</span>
+                          </span>
+                        )}
+                        {activeComplaint.urgency === 'many' && (
+                          <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-extrabold bg-amber-100 text-amber-950 border border-amber-600">
+                            <Users className="w-3.5 h-3.5" aria-hidden="true" />
+                            <span>{vt.record.urgencyMany}</span>
+                          </span>
+                        )}
+                        {activeComplaint.photoId && (
+                          <VoicePhotoViewer
+                            photoId={activeComplaint.photoId}
+                            sizeBytes={activeComplaint.photoSizeBytes || 0}
+                            vt={vt}
+                            compact
+                          />
+                        )}
+                        {activeComplaint.location && (
+                          <a
+                            href={`https://www.google.com/maps?q=${activeComplaint.location.lat},${activeComplaint.location.lng}`}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-emerald-50 hover:bg-emerald-100 border border-ukEmerald text-emerald-950 text-xs font-extrabold"
+                          >
+                            <MapPin className="w-3.5 h-3.5 text-ukEmerald" aria-hidden="true" />
+                            <span>{vt.care.openInMapsBtn}</span>
+                            <ExternalLink className="w-3 h-3 text-ukEmerald" aria-hidden="true" />
+                          </a>
+                        )}
+                      </div>
+                    )}
                   </div>
                 )}
               </div>
