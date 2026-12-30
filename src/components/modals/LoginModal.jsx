@@ -5,7 +5,7 @@ import { X, User, Briefcase, CheckCircle2 } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 
 export default function LoginModal({ onClose }) {
-  const { t, isDevanagari, setUser } = useApp();
+  const { t, isDevanagari, setUser, navigateTo } = useApp();
   const [loginRole, setLoginRole] = useState('citizen');
   const [loginName, setLoginName] = useState('');
   const [loginIdentifier, setLoginIdentifier] = useState('');
@@ -21,6 +21,9 @@ export default function LoginModal({ onClose }) {
       loginIdentifier.trim() || (loginRole === 'officer' ? 'UK-OFF-1905' : '9876543210');
     setUser({ role: loginRole, name: displayName, identifier });
     onClose();
+    if (loginRole === 'officer') {
+      navigateTo('care');
+    }
   };
 
   return (

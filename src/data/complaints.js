@@ -89,6 +89,13 @@ export const GRIEVANCE_CATEGORIES = [
     department: 'Uttarakhand Police',
     hindiDepartment: 'उत्तराखंड पुलिस',
   },
+  {
+    id: 'other',
+    label: 'Other Citizen Help (CM Helpline 1905)',
+    hindiLabel: 'अन्य नागरिक सहायता (सीएम हेल्पलाइन 1905)',
+    department: 'CM Helpline 1905 Assistance Desk',
+    hindiDepartment: 'सीएम हेल्पलाइन 1905 सहायता डेस्क',
+  },
 ];
 
 // Stage numbers: 1 = Registered, 2 = Assigned to Dept, 3 = Field Verification, 4 = Resolved
@@ -137,7 +144,75 @@ export const INITIAL_COMPLAINTS = [
   },
 ];
 
+export const INITIAL_VOICE_DEMO_COMPLAINTS = [
+  {
+    id: 'UK-1905-2026-V101',
+    source: 'voice',
+    isDemoSample: true,
+    demoAudioVariant: 'water',
+    audioId: null,
+    audioDurationSec: 2,
+    audioMimeType: 'audio/wav',
+    voiceLang: 'gar',
+    categoryId: 'water',
+    callbackStatus: 'pending_morning_call',
+    district: 'Confirm on Call',
+    category: 'Drinking Water & Pipeline (Jal Sansthan)',
+    department: 'Uttarakhand Jal Sansthan',
+    citizenName: 'Voice Caller (Sample)',
+    mobile: '9876501234',
+    address: 'To be confirmed during morning callback',
+    subject: 'Voice Complaint — Water (Sample Demo)',
+    description: 'Sample demo voice entry queued for morning callback between 9:00 AM and 12:00 PM. Plays a gentle chime clip for offline testing.',
+    filedDate: '30 Dec 2026',
+    filedAt: '2026-12-30T21:15:00+05:30',
+    stage: 1,
+    officerNote: 'Sample demo queued for morning callback (9:00 AM – 12:00 PM).',
+    attachmentName: 'demo_water_chime.wav',
+    hi: {
+      subject: 'वॉइस शिकायत — पानी (सैंपल डेमो)',
+      description: 'सुबह 9:00 से 12:00 बजे के कॉलबैक के लिए सैंपल डेमो वॉइस प्रविष्टि। ऑफ़लाइन जांच हेतु हल्की घंटी ऑडियो चलती है।',
+      filedDate: '30 दिसम्बर 2026',
+      officerNote: 'सुबह कॉलबैक (9:00 – 12:00) हेतु सैंपल डेमो कतार में।',
+    },
+  },
+  {
+    id: 'UK-1905-2026-V102',
+    source: 'voice',
+    isDemoSample: true,
+    demoAudioVariant: 'electricity',
+    audioId: null,
+    audioDurationSec: 3,
+    audioMimeType: 'audio/wav',
+    voiceLang: 'hi',
+    categoryId: 'electricity',
+    callbackStatus: 'pending_morning_call',
+    district: 'Confirm on Call',
+    category: 'Electricity & Power Supply (UPCL)',
+    department: 'Uttarakhand Power Corporation Ltd.',
+    citizenName: 'Voice Caller (Sample)',
+    mobile: '9412005678',
+    address: 'To be confirmed during morning callback',
+    subject: 'Voice Complaint — Electricity (Sample Demo)',
+    description: 'Sample demo voice entry queued for morning callback between 9:00 AM and 12:00 PM. Plays a gentle chime clip for offline testing.',
+    filedDate: '30 Dec 2026',
+    filedAt: '2026-12-30T22:05:00+05:30',
+    stage: 1,
+    officerNote: 'Sample demo queued for morning callback (9:00 AM – 12:00 PM).',
+    attachmentName: 'demo_electricity_chime.wav',
+    hi: {
+      subject: 'वॉइस शिकायत — बिजली (सैंपल डेमो)',
+      description: 'सुबह 9:00 से 12:00 बजे के कॉलबैक के लिए सैंपल डेमो वॉइस प्रविष्टि। ऑफ़लाइन जांच हेतु हल्की घंटी ऑडियो चलती है।',
+      filedDate: '30 दिसम्बर 2026',
+      officerNote: 'सुबह कॉलबैक (9:00 – 12:00) हेतु सैंपल डेमो कतार में।',
+    },
+  },
+];
+
 export function getDistrictDisplay(district, isDevanagari) {
+  if (district === 'Confirm on Call') {
+    return isDevanagari ? 'कॉल पर पुष्टि करें' : 'Confirm on morning call';
+  }
   return isDevanagari ? DISTRICT_HINDI[district] || district : district;
 }
 

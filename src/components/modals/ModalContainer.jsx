@@ -9,6 +9,7 @@ import WhatsAppModal from './WhatsAppModal';
 import ManualModal from './ManualModal';
 import SurveyModal from './SurveyModal';
 import InfoPageModal from './InfoPageModal';
+import ShareVoiceModal from './ShareVoiceModal';
 
 const FOCUSABLE_SELECTOR = [
   'a[href]',
@@ -116,6 +117,9 @@ export default function ModalContainer() {
         )}
         {activeModal.type === 'info' && (
           <InfoPageModal page={activeModal.page} onClose={closeModal} />
+        )}
+        {activeModal.type === 'shareVoice' && (
+          <ShareVoiceModal initialLang={activeModal.initialLang} onClose={closeModal} />
         )}
       </div>
     </div>

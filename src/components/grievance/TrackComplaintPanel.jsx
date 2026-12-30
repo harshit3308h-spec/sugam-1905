@@ -10,12 +10,17 @@ import {
   Clock,
   Paperclip,
   AlertCircle,
+  Mic,
+  Sunrise,
 } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import { getDistrictDisplay, getDepartmentDisplay } from '../../data/complaints';
+import { VOICE_TRANSLATIONS } from '../../data/voiceTranslations';
+import VoiceAudioPlayer from '../voice/VoiceAudioPlayer';
 
 export default function TrackComplaintPanel() {
-  const { t, isDevanagari, complaints, trackedId, setTrackedId, setActiveModal } = useApp();
+  const { t, lang, isDevanagari, complaints, trackedId, setTrackedId, setActiveModal } = useApp();
+  const vt = VOICE_TRANSLATIONS[lang] || VOICE_TRANSLATIONS.en;
   const [trackInput, setTrackInput] = useState(trackedId);
 
   // Keep search input in sync when another button selects a complaint to track
@@ -135,11 +140,45 @@ export default function TrackComplaintPanel() {
                       <span>{t.grievanceExtra.statusInProgress}</span>
                     </span>
                   )}
+                  {activeComplaint.source === 'voice' && (
+                    <span className="inline-flex items-center gap-1 text-xs font-bold px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-950 border border-amber-600">
+                      <Mic className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                      <span>{vt.care.voiceBadge}</span>
+                    </span>
+                  )}
+                  {activeComplaint.isDemoSample && (
+                    <span className="text-xs font-bold px-2.5 py-0.5 rounded-full bg-slate-200 text-slate-900 border border-slate-400">
+                      {vt.care.sampleBadge}
+                    </span>
+                  )}
                 </div>
                 <h3 className="text-lg font-extrabold text-ukNavy mt-2">
                   {displaySubject}
                 </h3>
                 <p className="text-sm text-slate-600 mt-1">{displayDescription}</p>
+                {activeComplaint.source === 'voice' && (
+                  <div className="mt-3 space-y-2 max-w-md">
+                    <div className="inline-flex items-center gap-1.5 text-xs font-bold text-amber-900">
+                      <Sunrise className="w-4 h-4 text-ukSaffron shrink-0" aria-hidden="true" />
+                      <span>
+                        {vt.morningBadgeTitle}:{' '}
+                        {activeComplaint.callbackStatus === 'resolved'
+                          ? vt.care.filterResolved
+                          : activeComplaint.callbackStatus === 'called'
+                            ? vt.care.filterCalled
+                            : vt.care.filterPending}
+                      </span>
+                    </div>
+                    <VoiceAudioPlayer
+                      audioId={activeComplaint.audioId}
+                      isDemoSample={Boolean(activeComplaint.isDemoSample)}
+                      demoAudioVariant={activeComplaint.demoAudioVariant || 'water'}
+                      durationSec={activeComplaint.audioDurationSec || 0}
+                      vt={vt}
+                      compact
+                    />
+                  </div>
+                )}
               </div>
 
               <div className="text-xs text-slate-600 space-y-1 shrink-0 bg-slate-50 p-3 rounded-xl border border-slate-200">

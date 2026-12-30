@@ -5,7 +5,7 @@ import { MapPin, PhoneCall, Mail, Star, ShieldCheck } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 
 export default function Footer() {
-  const { t, setActiveModal, setGrievanceTab, navigateTo } = useApp();
+  const { t, lang, setActiveModal, setGrievanceTab, navigateTo } = useApp();
 
   return (
     <footer className="bg-ukNavyDark text-slate-200 border-t-4 border-ukSaffronLight">
@@ -167,6 +167,24 @@ export default function Footer() {
                   className="hover:text-ukSaffronLight transition-colors text-left"
                 >
                   {t.footer.whatsappBotLink}
+                </button>
+              </li>
+              <li>
+                <button
+                  type="button"
+                  onClick={() => navigateTo('voice', { lang })}
+                  className="hover:text-ukSaffronLight transition-colors text-left font-bold text-amber-300"
+                >
+                  {t.footer.voiceLink}
+                </button>
+              </li>
+              <li>
+                <button
+                  type="button"
+                  onClick={() => navigateTo('care')}
+                  className="hover:text-ukSaffronLight transition-colors text-left"
+                >
+                  {t.footer.careQueueLink}
                 </button>
               </li>
             </ul>

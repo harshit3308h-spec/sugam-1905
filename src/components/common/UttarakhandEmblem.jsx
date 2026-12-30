@@ -3,13 +3,13 @@
 import React from 'react';
 import { useApp } from '../../context/AppContext';
 
-export default function UttarakhandEmblem() {
+export default function UttarakhandEmblem({ className = 'w-12 h-12 sm:w-14 sm:h-14 shrink-0' }) {
   const { t } = useApp();
 
   return (
     <svg
       viewBox="0 0 64 64"
-      className="w-12 h-12 sm:w-14 sm:h-14 shrink-0"
+      className={className}
       role="img"
       aria-label={t.common.emblemAlt}
     >

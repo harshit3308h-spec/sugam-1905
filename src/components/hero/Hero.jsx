@@ -14,6 +14,8 @@ import {
   X,
   ExternalLink,
   SearchX,
+  Mic,
+  Share2,
 } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import { SERVICES, getLocalizedService } from '../../data/services';
@@ -23,6 +25,7 @@ import WhatsAppQR from '../common/WhatsAppQR';
 export default function Hero() {
   const {
     t,
+    lang,
     isDevanagari,
     searchQuery,
     setSearchQuery,
@@ -303,6 +306,41 @@ export default function Hero() {
                 <p className="text-xs text-slate-600 mt-1">{t.hero.whatsappSub}</p>
               </div>
             </button>
+
+            {/* Shareable Zero-Literacy Voice Complaint Card */}
+            <div className="bg-sky-50 border-2 border-sky-700 rounded-2xl p-4 shadow-sm space-y-3">
+              <div className="flex items-start gap-3">
+                <div className="w-11 h-11 rounded-xl bg-ukSaffron text-white flex items-center justify-center shrink-0 shadow-sm">
+                  <Mic className="w-6 h-6" aria-hidden="true" />
+                </div>
+                <div className="min-w-0">
+                  <p className="text-sm font-extrabold text-ukNavy leading-snug">
+                    {t.hero.voiceBannerTitle}
+                  </p>
+                  <p className="text-xs text-slate-700 mt-0.5 leading-relaxed">
+                    {t.hero.voiceBannerSub}
+                  </p>
+                </div>
+              </div>
+              <div className="grid grid-cols-2 gap-2">
+                <button
+                  type="button"
+                  onClick={() => navigateTo('voice', { lang })}
+                  className="inline-flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-xl bg-ukSaffron hover:bg-ukSaffronDark text-white text-xs font-extrabold shadow-sm"
+                >
+                  <Mic className="w-4 h-4 shrink-0" aria-hidden="true" />
+                  <span>{t.hero.voiceOpenBtn}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setActiveModal({ type: 'shareVoice', initialLang: lang })}
+                  className="inline-flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-xl bg-ukNavy hover:bg-ukNavyDark text-white text-xs font-extrabold shadow-sm"
+                >
+                  <Share2 className="w-4 h-4 text-ukSaffronLight shrink-0" aria-hidden="true" />
+                  <span>{t.hero.voiceShareBtn}</span>
+                </button>
+              </div>
+            </div>
           </div>
         </div>
       </div>

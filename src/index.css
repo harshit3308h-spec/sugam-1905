@@ -191,3 +191,40 @@ html.high-contrast [aria-current='step'] .hc-step-circle {
 html.high-contrast [aria-current='step'] .hc-step-circle svg {
   color: #ffd600 !important;
 }
+
+/* Preserve white quiet zone around scannable QR codes even in High Contrast mode */
+html.high-contrast .qr-keep-light {
+  background-color: #ffffff !important;
+  border-color: #ffd600 !important;
+}
+
+/* Keep the red microphone hold button visually distinct and high-contrast */
+html.high-contrast button.bg-rose-600,
+html.high-contrast button.bg-rose-700 {
+  background-color: #ffd600 !important;
+  color: #000000 !important;
+  border-color: #ffffff !important;
+}
+
+html.high-contrast button.bg-rose-600 svg,
+html.high-contrast button.bg-rose-700 svg {
+  color: #000000 !important;
+}
+
+/* Preserve pastel highlights / borders cleanly on voice complaint cards */
+html.high-contrast div.bg-gradient-to-b,
+html.high-contrast .bg-amber-100,
+html.high-contrast .bg-amber-200,
+html.high-contrast .bg-sky-100,
+html.high-contrast .bg-sky-200,
+html.high-contrast .bg-rose-100,
+html.high-contrast .bg-rose-200,
+html.high-contrast .bg-indigo-50,
+html.high-contrast .bg-indigo-100,
+html.high-contrast .bg-teal-50,
+html.high-contrast .bg-teal-100 {
+  background-color: #000000 !important;
+  background-image: none !important;
+  color: #ffd600 !important;
+  border-color: #ffd600 !important;
+}

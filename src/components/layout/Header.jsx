@@ -10,6 +10,8 @@ import {
   Globe2,
   BookOpen,
   Landmark,
+  Mic,
+  Headphones,
 } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import UttarakhandEmblem from '../common/UttarakhandEmblem';
@@ -24,6 +26,8 @@ export default function Header() {
     setGrievanceTab,
     setSearchQuery,
     navigateTo,
+    pendingVoiceCount,
+    lang,
   } = useApp();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [hoveredAction, setHoveredAction] = useState(null);
@@ -34,6 +38,10 @@ export default function Header() {
     activeAction = activeModal.tab === 'cpgrams' ? 'cpgrams' : 'manual';
   } else if (activePage === 'portals') {
     activeAction = 'allServices';
+  } else if (activePage === 'care') {
+    activeAction = 'careQueue';
+  } else if (activePage === 'voice') {
+    activeAction = 'voiceComplaint';
   } else if (grievanceTab === 'track') {
     activeAction = 'myComplaints';
   }
@@ -43,7 +51,9 @@ export default function Header() {
 
   const actionItems = [
     { id: 'register', label: t.actionStrip.register, Icon: FilePlus2 },
+    { id: 'voiceComplaint', label: t.actionStrip.voiceComplaint, Icon: Mic },
     { id: 'myComplaints', label: t.actionStrip.myComplaints, Icon: ClipboardList },
+    { id: 'careQueue', label: t.actionStrip.careQueue, Icon: Headphones, badge: pendingVoiceCount },
     { id: 'cpgrams', label: t.actionStrip.cpgrams, Icon: Globe2 },
     { id: 'manual', label: t.actionStrip.manual, Icon: BookOpen },
     { id: 'allServices', label: t.actionStrip.allServices, Icon: Landmark },
@@ -75,6 +85,10 @@ export default function Header() {
     } else if (action === 'allServices') {
       setSearchQuery('');
       navigateTo('portals', { pillar: 'all' });
+    } else if (action === 'voiceComplaint') {
+      navigateTo('voice', { lang });
+    } else if (action === 'careQueue') {
+      navigateTo('care');
     }
   };
 
@@ -232,13 +246,13 @@ export default function Header() {
       <div className="bg-ukNavy text-white border-t-2 border-ukSaffronLight">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div
-            className="flex flex-wrap items-center justify-between gap-1 py-1.5 text-xs font-bold"
+            className="flex flex-wrap lg:flex-nowrap items-center justify-between gap-1 py-1.5 text-[11px] xl:text-xs font-bold"
             onPointerLeave={(e) => {
               if (e.pointerType !== 'touch') setHoveredAction(null);
               setPressedAction(null);
             }}
           >
-            {actionItems.map(({ id, label, Icon }) => {
+            {actionItems.map(({ id, label, Icon, badge }) => {
               const isActive = activeAction === id;
               const isHighlighted = highlightedAction === id;
               return (
@@ -259,9 +273,13 @@ export default function Header() {
                   onPointerUp={() => setPressedAction((prev) => (prev === id ? null : prev))}
                   onPointerCancel={() => setPressedAction((prev) => (prev === id ? null : prev))}
                   aria-current={
-                    isActive ? (id === 'allServices' && activePage === 'portals' ? 'page' : 'true') : undefined
+                    isActive
+                      ? ((id === 'allServices' && activePage === 'portals') || (id === 'careQueue' && activePage === 'care')
+                          ? 'page'
+                          : 'true')
+                      : undefined
                   }
-                  className={`inline-flex items-center gap-1.5 px-3 py-2 rounded ${
+                  className={`inline-flex items-center gap-1 px-2 xl:px-2.5 py-2 rounded whitespace-nowrap ${
                     isHighlighted
                       ? 'bg-ukSaffronLight text-ukNavyDark'
                       : 'text-white'
@@ -272,6 +290,15 @@ export default function Header() {
                     aria-hidden="true"
                   />
                   <span>{label}</span>
+                  {badge > 0 && (
+                    <span
+                      className={`inline-flex items-center justify-center min-w-[18px] h-[18px] px-1 rounded-full text-[10px] font-extrabold ${
+                        isHighlighted ? 'bg-ukNavyDark text-white' : 'bg-ukSaffronLight text-ukNavyDark'
+                      }`}
+                    >
+                      {badge}
+                    </span>
+                  )}
                 </button>
               );
             })}
