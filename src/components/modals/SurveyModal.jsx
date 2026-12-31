@@ -1,14 +1,22 @@
 // 1–5 star citizen satisfaction survey popup (saves entries to localStorage via AppContext).
 
 import React, { useState } from 'react';
-import { X, CheckCircle2, Star } from 'lucide-react';
+import { X, CheckCircle2, Star, RotateCcw } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 
 export default function SurveyModal({ complaintId, onClose }) {
-  const { t, addSurvey } = useApp();
+  const { t, addSurvey, complaints, reopenComplaint } = useApp();
   const [rating, setRating] = useState(5);
   const [surveyComment, setSurveyComment] = useState('');
   const [surveySubmitted, setSurveySubmitted] = useState(false);
+  const [reopenedNow, setReopenedNow] = useState(false);
+
+  const matchedComplaint = complaintId
+    ? complaints.find((c) => c.id === complaintId)
+    : null;
+  const canOfferReopen = Boolean(
+    surveySubmitted && rating <= 2 && matchedComplaint?.stage === 4 && !reopenedNow
+  );
 
   const handleSubmit = (e) => {
     e.preventDefault();
@@ -44,6 +52,27 @@ export default function SurveyModal({ complaintId, onClose }) {
             <p className="text-sm text-slate-600">
               {t.surveyModal.recordedPrefix} {rating}{t.surveyModal.recordedSuffix}
             </p>
+            {canOfferReopen && (
+              <div className="rounded-xl bg-amber-50 border border-amber-400 p-3 space-y-2 text-xs text-amber-950">
+                <p className="font-bold">{t.grievanceExtra.surveyReopenHint}</p>
+                <button
+                  type="button"
+                  onClick={() => {
+                    reopenComplaint(complaintId, surveyComment.trim() || 'Citizen rated resolution 1–2 stars.');
+                    setReopenedNow(true);
+                  }}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-ukSaffron hover:bg-ukSaffronDark text-white font-bold"
+                >
+                  <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
+                  <span>{t.grievanceExtra.reopenBtn}</span>
+                </button>
+              </div>
+            )}
+            {reopenedNow && (
+              <p role="status" className="text-xs font-bold text-ukEmerald">
+                {t.grievanceExtra.reopenDoneNote}
+              </p>
+            )}
             <button
               type="button"
               onClick={onClose}

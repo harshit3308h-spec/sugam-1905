@@ -16,9 +16,11 @@ import {
   SearchX,
   Mic,
   Share2,
+  Volume2,
 } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import { SERVICES, getLocalizedService } from '../../data/services';
+import { isSpeechSupported, speakText } from '../../utils/speech';
 import cmPhoto from '../../assets/cm-dhami.jpg';
 import WhatsAppQR from '../common/WhatsAppQR';
 
@@ -98,10 +100,24 @@ export default function Hero() {
               {t.hero.headline}
             </h1>
 
-            <p className="text-sm sm:text-base font-semibold text-ukEmerald flex items-center gap-2">
-              <CheckCircle2 className="w-5 h-5 shrink-0" aria-hidden="true" />
-              <span>{t.hero.tagline}</span>
-            </p>
+            <div className="flex flex-wrap items-center gap-2">
+              <p className="text-sm sm:text-base font-semibold text-ukEmerald flex items-center gap-2">
+                <CheckCircle2 className="w-5 h-5 shrink-0" aria-hidden="true" />
+                <span>{t.hero.tagline}</span>
+              </p>
+              {isSpeechSupported() && (
+                <button
+                  type="button"
+                  onClick={() =>
+                    speakText(`${t.hero.headline}. ${t.hero.tagline}. ${t.grievance.noAffidavitBanner}`, lang)
+                  }
+                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-sky-100 hover:bg-sky-200 border border-sky-700 text-sky-950 text-xs font-bold"
+                >
+                  <Volume2 className="w-3.5 h-3.5" aria-hidden="true" />
+                  <span>{t.grievanceExtra.listenGuideBtn}</span>
+                </button>
+              )}
+            </div>
 
             {/* Live Search Bar & Instant Dropdown */}
             <div className="relative" ref={searchBoxRef}>

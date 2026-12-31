@@ -1,29 +1,78 @@
-// Demo login popup for testing Citizen and Officer (L1–L4) session states.
+// Demo login popup enforcing required fields, Officer demo passcode (1905-DEMO), and Department/District scoping.
+// Prototype gate only — production integrates MeriPehchaan / JanParichay SSO with server-side RBAC.
 
 import React, { useState } from 'react';
-import { X, User, Briefcase, CheckCircle2 } from 'lucide-react';
+import { X, User, Briefcase, CheckCircle2, AlertCircle, Lock } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
+import {
+  GRIEVANCE_CATEGORIES,
+  UTTARAKHAND_DISTRICTS,
+  getDistrictDisplay,
+} from '../../data/complaints';
+import { isValidIndianMobile } from '../../utils/shareLink';
 
-export default function LoginModal({ onClose }) {
+const DEMO_OFFICER_PASSCODE = '1905-DEMO';
+
+export default function LoginModal({ defaultRole = 'citizen', onClose }) {
   const { t, isDevanagari, setUser, navigateTo } = useApp();
-  const [loginRole, setLoginRole] = useState('citizen');
+  const [loginRole, setLoginRole] = useState(defaultRole === 'officer' ? 'officer' : 'citizen');
   const [loginName, setLoginName] = useState('');
   const [loginIdentifier, setLoginIdentifier] = useState('');
+  const [passcode, setPasscode] = useState('');
+  const [departmentScope, setDepartmentScope] = useState('all');
+  const [districtScope, setDistrictScope] = useState('all');
+  const [errorMsg, setErrorMsg] = useState('');
 
-  const defaultOfficerName = isDevanagari ? 'एसडीएम उत्तरकाशी' : 'SDM Uttarkashi';
-  const defaultCitizenName = isDevanagari ? 'हर्षित राज' : 'Harshit Raj';
+  const defaultOfficerPlaceholder = isDevanagari ? 'एसडीएम उत्तरकाशी' : 'SDM Uttarkashi';
+  const defaultCitizenPlaceholder = isDevanagari ? 'हर्षित राज' : 'Harshit Raj';
 
   const handleSubmit = (e) => {
     e.preventDefault();
-    const displayName =
-      loginName.trim() || (loginRole === 'officer' ? defaultOfficerName : defaultCitizenName);
-    const identifier =
-      loginIdentifier.trim() || (loginRole === 'officer' ? 'UK-OFF-1905' : '9876543210');
-    setUser({ role: loginRole, name: displayName, identifier });
-    onClose();
-    if (loginRole === 'officer') {
-      navigateTo('care');
+    setErrorMsg('');
+
+    const cleanName = loginName.trim();
+    const cleanId = loginIdentifier.trim();
+
+    if (!cleanName) {
+      setErrorMsg(t.loginModal.errorNameRequired);
+      return;
     }
+
+    if (loginRole === 'citizen') {
+      const digits = cleanId.replace(/\D/g, '');
+      if (!isValidIndianMobile(digits)) {
+        setErrorMsg(t.loginModal.errorIdRequired);
+        return;
+      }
+      setUser({
+        role: 'citizen',
+        name: cleanName,
+        identifier: digits,
+        departmentScope: 'all',
+        districtScope: 'all',
+      });
+      onClose();
+      return;
+    }
+
+    if (!cleanId) {
+      setErrorMsg(t.loginModal.errorIdRequired);
+      return;
+    }
+    if (passcode.trim().toUpperCase() !== DEMO_OFFICER_PASSCODE) {
+      setErrorMsg(t.loginModal.errorPasscode);
+      return;
+    }
+
+    setUser({
+      role: 'officer',
+      name: cleanName,
+      identifier: cleanId.toUpperCase(),
+      departmentScope,
+      districtScope,
+    });
+    onClose();
+    navigateTo('care');
   };
 
   return (
@@ -40,11 +89,14 @@ export default function LoginModal({ onClose }) {
         </button>
       </div>
 
-      <form onSubmit={handleSubmit} className="p-6 space-y-5">
+      <form onSubmit={handleSubmit} className="p-6 space-y-4">
         <div className="grid grid-cols-2 gap-3">
           <button
             type="button"
-            onClick={() => setLoginRole('citizen')}
+            onClick={() => {
+              setLoginRole('citizen');
+              setErrorMsg('');
+            }}
             aria-pressed={loginRole === 'citizen'}
             className={`flex items-center justify-center gap-2 py-3 rounded-xl border-2 text-sm font-bold ${
               loginRole === 'citizen'
@@ -61,7 +113,10 @@ export default function LoginModal({ onClose }) {
           </button>
           <button
             type="button"
-            onClick={() => setLoginRole('officer')}
+            onClick={() => {
+              setLoginRole('officer');
+              setErrorMsg('');
+            }}
             aria-pressed={loginRole === 'officer'}
             className={`flex items-center justify-center gap-2 py-3 rounded-xl border-2 text-sm font-bold ${
               loginRole === 'officer'
@@ -78,33 +133,123 @@ export default function LoginModal({ onClose }) {
           </button>
         </div>
 
+        {errorMsg && (
+          <div
+            role="alert"
+            className="p-3 rounded-lg bg-rose-50 border-2 border-rose-700 text-rose-900 text-xs sm:text-sm font-semibold flex items-start gap-2"
+          >
+            <AlertCircle className="w-4 h-4 text-rose-700 shrink-0 mt-0.5" aria-hidden="true" />
+            <span>{errorMsg}</span>
+          </div>
+        )}
+
         <div>
           <label htmlFor="login-name" className="block text-sm font-bold text-ukNavy mb-1">
-            {t.loginModal.nameLabel}
+            {t.loginModal.nameLabel} *
           </label>
           <input
             id="login-name"
             type="text"
+            aria-required="true"
             value={loginName}
-            onChange={(e) => setLoginName(e.target.value)}
-            placeholder={loginRole === 'officer' ? defaultOfficerName : defaultCitizenName}
+            onChange={(e) => {
+              setLoginName(e.target.value);
+              if (errorMsg) setErrorMsg('');
+            }}
+            placeholder={loginRole === 'officer' ? defaultOfficerPlaceholder : defaultCitizenPlaceholder}
             className="w-full rounded-xl border border-ukBorder bg-white px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-slate-600 focus:border-ukSaffron"
           />
         </div>
 
         <div>
           <label htmlFor="login-identifier" className="block text-sm font-bold text-ukNavy mb-1">
-            {loginRole === 'officer' ? t.loginModal.officerIdLabel : t.loginModal.mobileLabel}
+            {loginRole === 'officer' ? t.loginModal.officerIdLabel : t.loginModal.mobileLabel} *
           </label>
           <input
             id="login-identifier"
-            type="text"
+            type={loginRole === 'citizen' ? 'tel' : 'text'}
+            inputMode={loginRole === 'citizen' ? 'numeric' : undefined}
+            aria-required="true"
             value={loginIdentifier}
-            onChange={(e) => setLoginIdentifier(e.target.value)}
+            onChange={(e) => {
+              setLoginIdentifier(
+                loginRole === 'citizen'
+                  ? e.target.value.replace(/\D/g, '').slice(0, 10)
+                  : e.target.value
+              );
+              if (errorMsg) setErrorMsg('');
+            }}
             placeholder={loginRole === 'officer' ? 'UK-OFF-1905' : '9876543210'}
             className="w-full rounded-xl border border-ukBorder bg-white px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-slate-600 focus:border-ukSaffron"
           />
         </div>
+
+        {loginRole === 'officer' && (
+          <>
+            <div>
+              <label htmlFor="login-passcode" className="block text-sm font-bold text-ukNavy mb-1">
+                {t.loginModal.passcodeLabel} *
+              </label>
+              <div className="relative">
+                <Lock className="w-4 h-4 text-slate-600 absolute left-3.5 top-1/2 -translate-y-1/2" aria-hidden="true" />
+                <input
+                  id="login-passcode"
+                  type="password"
+                  aria-required="true"
+                  value={passcode}
+                  onChange={(e) => {
+                    setPasscode(e.target.value);
+                    if (errorMsg) setErrorMsg('');
+                  }}
+                  placeholder={DEMO_OFFICER_PASSCODE}
+                  className="w-full rounded-xl border border-ukBorder bg-white pl-10 pr-3.5 py-2.5 text-sm font-mono text-slate-900 placeholder:text-slate-600 focus:border-ukSaffron"
+                />
+              </div>
+              <p className="text-[11px] font-semibold text-amber-900 mt-1">
+                {t.loginModal.passcodeHint}
+              </p>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label htmlFor="login-dept-scope" className="block text-xs font-bold text-ukNavy mb-1">
+                  {t.loginModal.deptScopeLabel}
+                </label>
+                <select
+                  id="login-dept-scope"
+                  value={departmentScope}
+                  onChange={(e) => setDepartmentScope(e.target.value)}
+                  className="w-full rounded-xl border border-ukBorder bg-white px-3 py-2 text-xs sm:text-sm font-semibold text-ukNavy"
+                >
+                  <option value="all">{t.loginModal.deptScopeAll}</option>
+                  {GRIEVANCE_CATEGORIES.map((cat) => (
+                    <option key={cat.id} value={cat.id}>
+                      {isDevanagari ? cat.hindiLabel : cat.label}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label htmlFor="login-district-scope" className="block text-xs font-bold text-ukNavy mb-1">
+                  {t.loginModal.districtScopeLabel}
+                </label>
+                <select
+                  id="login-district-scope"
+                  value={districtScope}
+                  onChange={(e) => setDistrictScope(e.target.value)}
+                  className="w-full rounded-xl border border-ukBorder bg-white px-3 py-2 text-xs sm:text-sm font-semibold text-ukNavy"
+                >
+                  <option value="all">{t.loginModal.districtScopeAll}</option>
+                  {UTTARAKHAND_DISTRICTS.map((dist) => (
+                    <option key={dist} value={dist}>
+                      {getDistrictDisplay(dist, isDevanagari)}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            </div>
+          </>
+        )}
 
         <div className="bg-slate-50 p-3 rounded-xl border border-slate-200 text-xs text-slate-600">
           {t.loginModal.demoNote}

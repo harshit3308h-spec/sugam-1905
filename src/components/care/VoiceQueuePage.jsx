@@ -1,6 +1,7 @@
-// Customer Care / Officer Voice Callback Queue (`#care`):
-// Lets officers listen to citizen voice complaints (from IndexedDB or labeled Sample Demo WAV clips),
-// place one-tap morning callbacks (`tel:+91XXXXXXXXXX`), add notes, and sync status back to Track Complaints.
+// Customer Care / Officer Voice Callback Queue & Analytics Dashboard (`#care`):
+// - Protected by frontend demo RBAC gate (requires `user?.role === 'officer'`; production uses MeriPehchaan / JanParichay SSO).
+// - Enforces Officer department & district scope, SLA badges, urgency/district filters, pagination,
+//   inline delete confirmation (no window.confirm), CSV formula-injection-safe export, and 2-tab Analytics view.
 
 import React, { useMemo, useState } from 'react';
 import {
@@ -20,18 +21,32 @@ import {
   ExternalLink,
   AlertTriangle,
   Users,
+  Lock,
+  Download,
+  BarChart3,
 } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import { LANGUAGES } from '../../data/translations';
+import {
+  UTTARAKHAND_DISTRICTS,
+  getDistrictDisplay,
+  getDepartmentDisplay,
+} from '../../data/complaints';
+import { getSlaStatus } from '../../data/uttarakhandLocations';
 import { VOICE_DEPARTMENTS, getVoiceDepartmentById } from '../../data/voiceDepartments';
 import { VOICE_TRANSLATIONS } from '../../data/voiceTranslations';
-import { formatPhoneDisplay, formatDuration } from '../../utils/shareLink';
-import { deleteAudioClip, deletePhotoClip } from '../../utils/voiceStorage';
+import {
+  formatPhoneDisplay,
+  formatDuration,
+  escapeCsvCell,
+} from '../../utils/shareLink';
 import VoiceAudioPlayer from '../voice/VoiceAudioPlayer';
 import VoicePhotoViewer from '../voice/VoicePhotoViewer';
+import AnalyticsDashboard from './AnalyticsDashboard';
 
 const URGENCY_RANK = { urgent: 0, many: 1, one: 2 };
 const STATUS_RANK = { pending_morning_call: 0, called: 1, resolved: 2 };
+const PAGE_SIZE = 10;
 
 function statusToStage(callbackStatus) {
   if (callbackStatus === 'resolved') return 4;
@@ -42,7 +57,11 @@ function statusToStage(callbackStatus) {
 export default function VoiceQueuePage() {
   const {
     lang,
+    isDevanagari,
+    t,
+    user,
     complaints,
+    surveys,
     updateComplaint,
     deleteComplaint,
     voiceDemosHidden,
@@ -54,15 +73,40 @@ export default function VoiceQueuePage() {
 
   const vt = VOICE_TRANSLATIONS[lang] || VOICE_TRANSLATIONS.en;
 
-  const [statusFilter, setStatusFilter] = useState('all'); // 'all' | 'pending_morning_call' | 'called' | 'resolved'
+  const [activeTab, setActiveTab] = useState('queue'); // 'queue' | 'analytics'
+  const [statusFilter, setStatusFilter] = useState('all');
   const [deptFilter, setDeptFilter] = useState('all');
+  const [urgencyFilter, setUrgencyFilter] = useState('all');
+  const [districtFilter, setDistrictFilter] = useState('all');
   const [search, setSearch] = useState('');
+  const [page, setPage] = useState(1);
   const [noteDrafts, setNoteDrafts] = useState({});
   const [savedNoticeId, setSavedNoticeId] = useState(null);
+  const [confirmDeleteId, setConfirmDeleteId] = useState(null);
+
+  const isOfficer = user?.role === 'officer';
+  const officerDeptScope = user?.departmentScope || 'all';
+  const officerDistrictScope = user?.districtScope || 'all';
+
+  // Scoped complaints for both queue and analytics
+  const scopedAllComplaints = useMemo(() => {
+    if (!isOfficer) return [];
+    return complaints.filter((c) => {
+      if (officerDeptScope !== 'all' && c.categoryId !== officerDeptScope) return false;
+      if (
+        officerDistrictScope !== 'all' &&
+        c.district !== 'Confirm on Call' &&
+        c.district !== officerDistrictScope
+      ) {
+        return false;
+      }
+      return true;
+    });
+  }, [complaints, isOfficer, officerDeptScope, officerDistrictScope]);
 
   const voiceComplaints = useMemo(
-    () => complaints.filter((c) => c.source === 'voice'),
-    [complaints]
+    () => scopedAllComplaints.filter((c) => c.source === 'voice'),
+    [scopedAllComplaints]
   );
 
   const hasDemoEntries = voiceComplaints.some((c) => c.isDemoSample);
@@ -82,6 +126,8 @@ export default function VoiceQueuePage() {
       .filter((item) => {
         if (statusFilter !== 'all' && item.callbackStatus !== statusFilter) return false;
         if (deptFilter !== 'all' && item.categoryId !== deptFilter) return false;
+        if (urgencyFilter !== 'all' && (item.urgency || 'one') !== urgencyFilter) return false;
+        if (districtFilter !== 'all' && item.district !== districtFilter) return false;
         if (q) {
           const hit =
             item.id.toLowerCase().includes(q) ||
@@ -97,38 +143,111 @@ export default function VoiceQueuePage() {
         if (uDiff !== 0) return uDiff;
         return (b.filedAt || '').localeCompare(a.filedAt || '');
       });
-  }, [voiceComplaints, statusFilter, deptFilter, search]);
+  }, [voiceComplaints, statusFilter, deptFilter, urgencyFilter, districtFilter, search]);
+
+  const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
+  const safePage = Math.min(page, totalPages);
+  const paginated = filtered.slice((safePage - 1) * PAGE_SIZE, safePage * PAGE_SIZE);
+
+  // Strict Officer RBAC Gate — never render PII/audio/GPS/photos when signed out or citizen.
+  if (!isOfficer) {
+    return (
+      <section className="py-16 bg-slate-50 min-h-[65vh] flex items-center justify-center px-4">
+        <div className="max-w-lg w-full bg-white rounded-3xl border-2 border-ukNavy shadow-lg p-6 sm:p-8 text-center space-y-4">
+          <div className="w-16 h-16 rounded-2xl bg-orange-100 text-ukSaffron flex items-center justify-center mx-auto border-2 border-ukSaffron/40">
+            <Lock className="w-8 h-8" aria-hidden="true" />
+          </div>
+          <h1 className="text-2xl font-extrabold text-ukNavy">{vt.care.gateTitle}</h1>
+          <p className="text-sm text-slate-700 leading-relaxed">{vt.care.gateSub}</p>
+          <div className="pt-2 flex flex-wrap justify-center gap-3">
+            <button
+              type="button"
+              onClick={() => setActiveModal({ type: 'login', defaultRole: 'officer' })}
+              className="inline-flex items-center gap-2 px-6 py-3 rounded-xl bg-ukSaffron hover:bg-ukSaffronDark text-white text-sm font-extrabold shadow-md"
+            >
+              <Lock className="w-4 h-4" aria-hidden="true" />
+              <span>{vt.care.gateBtn}</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => navigateTo('voice', { lang })}
+              className="inline-flex items-center gap-2 px-5 py-3 rounded-xl border-2 border-ukNavy bg-white hover:bg-slate-50 text-ukNavy text-sm font-bold"
+            >
+              <Mic className="w-4 h-4" aria-hidden="true" />
+              <span>{vt.care.openVoiceBtn}</span>
+            </button>
+          </div>
+        </div>
+      </section>
+    );
+  }
 
   const handleStatusChange = (item, nextStatus) => {
     const nextStage = statusToStage(nextStatus);
-    updateComplaint(item.id, {
-      callbackStatus: nextStatus,
-      stage: nextStage,
-    });
+    updateComplaint(
+      item.id,
+      { callbackStatus: nextStatus, stage: nextStage },
+      `${user.name} (${user.identifier})`
+    );
   };
 
   const handleSaveNote = (item) => {
     const draft = (noteDrafts[item.id] ?? item.officerNote ?? '').trim();
-    updateComplaint(item.id, {
-      officerNote: draft || item.officerNote,
-      hi: item.hi
-        ? { ...item.hi, officerNote: draft || item.hi.officerNote }
-        : undefined,
-    });
+    updateComplaint(
+      item.id,
+      {
+        officerNote: draft || item.officerNote,
+        hi: item.hi
+          ? { ...item.hi, officerNote: draft || item.hi.officerNote }
+          : undefined,
+      },
+      `${user.name} (${user.identifier})`
+    );
     setSavedNoticeId(item.id);
     setTimeout(() => {
       setSavedNoticeId((prev) => (prev === item.id ? null : prev));
     }, 2000);
   };
 
-  const handleDelete = async (item) => {
-    if (item.audioId) {
-      await deleteAudioClip(item.audioId);
-    }
-    if (item.photoId) {
-      await deletePhotoClip(item.photoId);
-    }
-    deleteComplaint(item.id);
+  const handleExportCsv = () => {
+    const headers = [
+      'Ticket ID',
+      'Status',
+      'Urgency',
+      'Department',
+      'District',
+      'Mobile',
+      'Language',
+      'Filed Date',
+      'SLA Due At',
+      'Escalation',
+      'Officer Note',
+    ];
+    const rows = filtered.map((item) => [
+      item.id,
+      item.callbackStatus,
+      item.urgency || 'one',
+      item.department,
+      item.district,
+      item.mobile,
+      item.voiceLang || '',
+      item.filedDate,
+      item.slaDueAt || '',
+      item.escalationLevel || 'L1',
+      item.officerNote || '',
+    ]);
+    const csvLines = [headers, ...rows]
+      .map((row) => row.map((cell) => escapeCsvCell(cell)).join(','))
+      .join('\r\n');
+    const blob = new Blob([`\uFEFF${csvLines}`], { type: 'text/csv;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `sugam-1905-voice-queue-${new Date().toISOString().slice(0, 10)}.csv`;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
   };
 
   const getStatusBadge = (status) => {
@@ -156,21 +275,75 @@ export default function VoiceQueuePage() {
     );
   };
 
+  const renderSlaBadge = (item) => {
+    const sla = getSlaStatus(item.slaDueAt, item.stage);
+    if (sla.state === 'resolved' || sla.state === 'none') return null;
+    if (sla.state === 'overdue') {
+      return (
+        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-extrabold bg-rose-100 text-rose-900 border border-rose-700">
+          <AlertTriangle className="w-3 h-3" aria-hidden="true" />
+          <span>{t.grievanceExtra.slaOverdue} {sla.daysDelta} {t.grievanceExtra.slaDaysWord}</span>
+        </span>
+      );
+    }
+    if (sla.state === 'due_soon') {
+      return (
+        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-extrabold bg-amber-100 text-amber-950 border border-amber-600">
+          <Clock className="w-3 h-3" aria-hidden="true" />
+          <span>{t.grievanceExtra.slaDueSoon} {sla.daysDelta} {t.grievanceExtra.slaHoursWord}</span>
+        </span>
+      );
+    }
+    return (
+      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-bold bg-emerald-50 text-ukEmerald border border-ukEmerald">
+        <Clock className="w-3 h-3" aria-hidden="true" />
+        <span>{t.grievanceExtra.slaOnTrack} {sla.daysDelta} {t.grievanceExtra.slaDaysWord}</span>
+      </span>
+    );
+  };
+
+  const scopeLabel = `${
+    officerDeptScope === 'all' ? t.loginModal.deptScopeAll : (vt.dept.labels[officerDeptScope] || officerDeptScope)
+  } • ${
+    officerDistrictScope === 'all' ? t.loginModal.districtScopeAll : getDistrictDisplay(officerDistrictScope, isDevanagari)
+  }`;
+
+  const handleTabKeyDown = (e, currentTab) => {
+    if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
+      e.preventDefault();
+      const next = currentTab === 'queue' ? 'analytics' : 'queue';
+      setActiveTab(next);
+      document.getElementById(`care-tab-${next}`)?.focus();
+    }
+  };
+
   return (
     <section className="py-8 sm:py-10 bg-slate-50 min-h-[70vh]">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-6">
         {/* Heading & Actions */}
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-          <div>
+          <div className="space-y-1">
             <h1 className="text-2xl sm:text-3xl font-extrabold text-ukNavy tracking-tight">
               {vt.care.pageTitle}
             </h1>
-            <p className="text-sm sm:text-base text-slate-600 mt-1">
+            <p className="text-sm sm:text-base text-slate-600">
               {vt.care.pageSub}
+            </p>
+            <p className="inline-flex items-center gap-1.5 text-xs font-bold text-ukEmerald bg-emerald-50 border border-ukEmerald/40 px-2.5 py-1 rounded-full">
+              <span>{vt.care.scopePrefix}</span>
+              <span>{scopeLabel}</span>
             </p>
           </div>
 
           <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+            <button
+              type="button"
+              onClick={handleExportCsv}
+              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-white hover:bg-slate-100 border-2 border-ukNavy text-ukNavy text-sm font-extrabold shadow-sm"
+            >
+              <Download className="w-4 h-4" aria-hidden="true" />
+              <span>{vt.care.exportCsvBtn}</span>
+            </button>
             <button
               type="button"
               onClick={() => navigateTo('voice', { lang })}
@@ -190,312 +363,457 @@ export default function VoiceQueuePage() {
           </div>
         </div>
 
-        {/* Officer Demo Info Banner */}
-        <div className="rounded-2xl bg-sky-50 border border-sky-300 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <div className="flex items-start gap-2.5 text-xs sm:text-sm text-sky-950">
-            <Info className="w-5 h-5 text-sky-800 shrink-0 mt-0.5" aria-hidden="true" />
-            <p className="font-medium">{vt.care.demoNotice}</p>
-          </div>
-          {hasDemoEntries ? (
-            <button
-              type="button"
-              onClick={dismissVoiceDemos}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white hover:bg-slate-100 border border-ukBorder text-ukNavy text-xs font-bold shrink-0"
-            >
-              <EyeOff className="w-3.5 h-3.5" aria-hidden="true" />
-              <span>{vt.care.dismissDemosBtn}</span>
-            </button>
-          ) : voiceDemosHidden ? (
-            <button
-              type="button"
-              onClick={restoreVoiceDemos}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white hover:bg-slate-100 border border-ukBorder text-ukNavy text-xs font-bold shrink-0"
-            >
-              <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
-              <span>{vt.care.restoreDemosBtn}</span>
-            </button>
-          ) : null}
+        {/* 2-Tab Switcher: Voice Callback Queue | Analytics & Citizen Ratings */}
+        <div role="tablist" aria-label={vt.care.pageTitle} className="flex flex-wrap gap-2 border-b border-slate-200 pb-3">
+          <button
+            id="care-tab-queue"
+            type="button"
+            role="tab"
+            aria-selected={activeTab === 'queue'}
+            aria-controls="care-panel-queue"
+            tabIndex={activeTab === 'queue' ? 0 : -1}
+            onClick={() => setActiveTab('queue')}
+            onKeyDown={(e) => handleTabKeyDown(e, 'queue')}
+            className={`inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-extrabold border-2 ${
+              activeTab === 'queue'
+                ? 'bg-ukNavy text-white border-ukNavy underline underline-offset-4 decoration-2'
+                : 'bg-white text-ukNavy border-ukBorder hover:bg-slate-100'
+            }`}
+          >
+            <Mic className="w-4 h-4" aria-hidden="true" />
+            <span>{vt.care.tabQueue} ({voiceComplaints.length})</span>
+          </button>
+
+          <button
+            id="care-tab-analytics"
+            type="button"
+            role="tab"
+            aria-selected={activeTab === 'analytics'}
+            aria-controls="care-panel-analytics"
+            tabIndex={activeTab === 'analytics' ? 0 : -1}
+            onClick={() => setActiveTab('analytics')}
+            onKeyDown={(e) => handleTabKeyDown(e, 'analytics')}
+            className={`inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-extrabold border-2 ${
+              activeTab === 'analytics'
+                ? 'bg-ukSaffron text-white border-ukSaffron underline underline-offset-4 decoration-2'
+                : 'bg-white text-ukNavy border-ukBorder hover:bg-slate-100'
+            }`}
+          >
+            <BarChart3 className="w-4 h-4" aria-hidden="true" />
+            <span>{vt.care.tabAnalytics}</span>
+          </button>
         </div>
 
-        {/* Stats Strip */}
-        <div className="grid grid-cols-3 gap-3 sm:gap-4">
-          <div className="rounded-2xl bg-white border-2 border-amber-400 p-4 shadow-sm">
-            <span className="block text-xs font-bold text-slate-600">{vt.care.statPending}</span>
-            <span className="block text-2xl sm:text-3xl font-extrabold text-ukSaffron mt-1">
-              {stats.pending}
-            </span>
-          </div>
-          <div className="rounded-2xl bg-white border-2 border-sky-400 p-4 shadow-sm">
-            <span className="block text-xs font-bold text-slate-600">{vt.care.statCalled}</span>
-            <span className="block text-2xl sm:text-3xl font-extrabold text-sky-800 mt-1">
-              {stats.called}
-            </span>
-          </div>
-          <div className="rounded-2xl bg-white border-2 border-ukEmerald p-4 shadow-sm">
-            <span className="block text-xs font-bold text-slate-600">{vt.care.statResolved}</span>
-            <span className="block text-2xl sm:text-3xl font-extrabold text-ukEmerald mt-1">
-              {stats.resolved}
-            </span>
-          </div>
-        </div>
-
-        {/* Filters & Search */}
-        <div className="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm space-y-3">
-          <div className="flex flex-wrap gap-2">
-            {[
-              { id: 'all', label: vt.care.filterAll },
-              { id: 'pending_morning_call', label: vt.care.filterPending },
-              { id: 'called', label: vt.care.filterCalled },
-              { id: 'resolved', label: vt.care.filterResolved },
-            ].map((chip) => {
-              const active = statusFilter === chip.id;
-              return (
-                <button
-                  key={chip.id}
-                  type="button"
-                  aria-pressed={active}
-                  onClick={() => setStatusFilter(chip.id)}
-                  className={`px-3.5 py-1.5 rounded-full text-xs font-extrabold border-2 transition-colors ${
-                    active
-                      ? 'bg-ukNavy text-white border-ukNavy'
-                      : 'bg-slate-50 hover:bg-slate-100 text-ukNavy border-ukBorder'
-                  }`}
-                >
-                  {chip.label}
-                </button>
-              );
-            })}
-          </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-            <div className="md:col-span-2 relative">
-              <Search className="w-4 h-4 text-slate-600 absolute left-3.5 top-1/2 -translate-y-1/2" aria-hidden="true" />
-              <label htmlFor="care-search" className="sr-only">{vt.care.searchPlaceholder}</label>
-              <input
-                id="care-search"
-                type="text"
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                placeholder={vt.care.searchPlaceholder}
-                className="w-full rounded-xl border border-ukBorder bg-white pl-10 pr-4 py-2.5 text-sm text-slate-900 placeholder:text-slate-600"
-              />
-            </div>
-
-            <select
-              aria-label={vt.care.allDepts}
-              value={deptFilter}
-              onChange={(e) => setDeptFilter(e.target.value)}
-              className="rounded-xl border border-ukBorder bg-white px-3.5 py-2.5 text-sm font-bold text-ukNavy"
-            >
-              <option value="all">{vt.care.allDepts}</option>
-              {VOICE_DEPARTMENTS.map((d) => (
-                <option key={d.id} value={d.id}>
-                  {vt.dept.labels[d.id]}
-                </option>
-              ))}
-            </select>
-          </div>
-          <p className="text-[11px] font-semibold text-slate-600">{vt.care.sortUrgentHint}</p>
-        </div>
-
-        {/* Queue List */}
-        {filtered.length === 0 ? (
-          <div className="bg-white rounded-2xl border-2 border-dashed border-ukBorder p-10 text-center space-y-3">
-            <Mic className="w-10 h-10 text-slate-500 mx-auto" aria-hidden="true" />
-            <h2 className="text-lg font-extrabold text-ukNavy">{vt.care.emptyTitle}</h2>
-            <p className="text-sm text-slate-600 max-w-md mx-auto">{vt.care.emptySub}</p>
-            <button
-              type="button"
-              onClick={() => navigateTo('voice', { lang })}
-              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-ukSaffron hover:bg-ukSaffronDark text-white text-sm font-extrabold"
-            >
-              <Mic className="w-4 h-4" aria-hidden="true" />
-              <span>{vt.care.openVoiceBtn}</span>
-            </button>
+        {activeTab === 'analytics' ? (
+          <div id="care-panel-analytics" role="tabpanel" aria-labelledby="care-tab-analytics">
+            <AnalyticsDashboard
+              complaints={scopedAllComplaints}
+              surveys={surveys}
+              isDevanagari={isDevanagari}
+              vt={vt}
+            />
           </div>
         ) : (
-          <div className="space-y-4">
-            {filtered.map((item) => {
-              const dept = getVoiceDepartmentById(item.categoryId);
-              const langMeta = LANGUAGES.find((l) => l.code === item.voiceLang);
-              const noteValue = noteDrafts[item.id] ?? item.officerNote ?? '';
-
-              return (
-                <article
-                  key={item.id}
-                  className="bg-white rounded-2xl border-2 border-slate-200 p-4 sm:p-5 shadow-sm space-y-4"
+          <div id="care-panel-queue" role="tabpanel" aria-labelledby="care-tab-queue" className="space-y-6">
+            {/* Officer Demo Info Banner */}
+            <div className="rounded-2xl bg-sky-50 border border-sky-300 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div className="flex items-start gap-2.5 text-xs sm:text-sm text-sky-950">
+                <Info className="w-5 h-5 text-sky-800 shrink-0 mt-0.5" aria-hidden="true" />
+                <p className="font-medium">{vt.care.demoNotice}</p>
+              </div>
+              {hasDemoEntries ? (
+                <button
+                  type="button"
+                  onClick={dismissVoiceDemos}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white hover:bg-slate-100 border border-ukBorder text-ukNavy text-xs font-bold shrink-0"
                 >
-                  <div className="flex flex-col md:flex-row md:items-start justify-between gap-4">
-                    {/* Left: Department thumbnail & metadata */}
-                    <div className="flex items-start gap-3.5 min-w-0">
-                      <img
-                        src={dept.image}
-                        alt={vt.dept.labels[dept.id]}
-                        className="w-16 h-16 sm:w-20 sm:h-20 rounded-2xl object-cover border-2 border-ukBorder shrink-0"
-                      />
-                      <div className="min-w-0 space-y-1">
-                        <div className="flex items-center gap-2 flex-wrap">
-                          <span className="font-mono text-xs font-extrabold text-ukSaffron bg-orange-50 px-2 py-0.5 rounded border border-ukSaffron">
-                            {item.id}
-                          </span>
-                          {getStatusBadge(item.callbackStatus)}
-                          {item.urgency === 'urgent' && (
-                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-extrabold bg-rose-100 text-rose-900 border border-rose-700">
-                              <AlertTriangle className="w-3 h-3" aria-hidden="true" />
-                              <span>{vt.record.urgencyUrgent}</span>
-                            </span>
-                          )}
-                          {item.urgency === 'many' && (
-                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-extrabold bg-amber-100 text-amber-950 border border-amber-600">
-                              <Users className="w-3 h-3" aria-hidden="true" />
-                              <span>{vt.record.urgencyMany}</span>
-                            </span>
-                          )}
-                          {item.isDemoSample && (
-                            <span className="px-2 py-0.5 rounded-full text-[11px] font-extrabold bg-slate-200 text-slate-900 border border-slate-400">
-                              {vt.care.sampleBadge}
-                            </span>
-                          )}
-                          {langMeta && (
-                            <span className="px-2 py-0.5 rounded-full text-[11px] font-bold bg-indigo-50 text-indigo-900 border border-indigo-300">
-                              {langMeta.native}
-                            </span>
-                          )}
+                  <EyeOff className="w-3.5 h-3.5" aria-hidden="true" />
+                  <span>{vt.care.dismissDemosBtn}</span>
+                </button>
+              ) : voiceDemosHidden ? (
+                <button
+                  type="button"
+                  onClick={restoreVoiceDemos}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white hover:bg-slate-100 border border-ukBorder text-ukNavy text-xs font-bold shrink-0"
+                >
+                  <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
+                  <span>{vt.care.restoreDemosBtn}</span>
+                </button>
+              ) : null}
+            </div>
+
+            {/* Stats Strip */}
+            <div className="grid grid-cols-3 gap-3 sm:gap-4">
+              <div className="rounded-2xl bg-white border-2 border-amber-400 p-4 shadow-sm">
+                <span className="block text-xs font-bold text-slate-600">{vt.care.statPending}</span>
+                <span className="block text-2xl sm:text-3xl font-extrabold text-ukSaffron mt-1">
+                  {stats.pending}
+                </span>
+              </div>
+              <div className="rounded-2xl bg-white border-2 border-sky-400 p-4 shadow-sm">
+                <span className="block text-xs font-bold text-slate-600">{vt.care.statCalled}</span>
+                <span className="block text-2xl sm:text-3xl font-extrabold text-sky-800 mt-1">
+                  {stats.called}
+                </span>
+              </div>
+              <div className="rounded-2xl bg-white border-2 border-ukEmerald p-4 shadow-sm">
+                <span className="block text-xs font-bold text-slate-600">{vt.care.statResolved}</span>
+                <span className="block text-2xl sm:text-3xl font-extrabold text-ukEmerald mt-1">
+                  {stats.resolved}
+                </span>
+              </div>
+            </div>
+
+            {/* Filters & Search */}
+            <div className="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm space-y-3">
+              <div className="flex flex-wrap gap-2">
+                {[
+                  { id: 'all', label: vt.care.filterAll },
+                  { id: 'pending_morning_call', label: vt.care.filterPending },
+                  { id: 'called', label: vt.care.filterCalled },
+                  { id: 'resolved', label: vt.care.filterResolved },
+                ].map((chip) => {
+                  const active = statusFilter === chip.id;
+                  return (
+                    <button
+                      key={chip.id}
+                      type="button"
+                      aria-pressed={active}
+                      onClick={() => {
+                        setStatusFilter(chip.id);
+                        setPage(1);
+                      }}
+                      className={`px-3.5 py-1.5 rounded-full text-xs font-extrabold border-2 transition-colors ${
+                        active
+                          ? 'bg-ukNavy text-white border-ukNavy'
+                          : 'bg-slate-50 hover:bg-slate-100 text-ukNavy border-ukBorder'
+                      }`}
+                    >
+                      {chip.label}
+                    </button>
+                  );
+                })}
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-4 gap-3">
+                <div className="relative">
+                  <Search className="w-4 h-4 text-slate-600 absolute left-3.5 top-1/2 -translate-y-1/2" aria-hidden="true" />
+                  <label htmlFor="care-search" className="sr-only">{vt.care.searchPlaceholder}</label>
+                  <input
+                    id="care-search"
+                    type="text"
+                    value={search}
+                    onChange={(e) => {
+                      setSearch(e.target.value);
+                      setPage(1);
+                    }}
+                    placeholder={vt.care.searchPlaceholder}
+                    className="w-full rounded-xl border border-ukBorder bg-white pl-10 pr-4 py-2.5 text-sm text-slate-900 placeholder:text-slate-600"
+                  />
+                </div>
+
+                <select
+                  aria-label={vt.care.allDepts}
+                  value={deptFilter}
+                  onChange={(e) => {
+                    setDeptFilter(e.target.value);
+                    setPage(1);
+                  }}
+                  className="rounded-xl border border-ukBorder bg-white px-3.5 py-2.5 text-sm font-bold text-ukNavy"
+                >
+                  <option value="all">{vt.care.allDepts}</option>
+                  {VOICE_DEPARTMENTS.map((d) => (
+                    <option key={d.id} value={d.id}>
+                      {vt.dept.labels[d.id]}
+                    </option>
+                  ))}
+                </select>
+
+                <select
+                  aria-label={vt.care.allUrgency}
+                  value={urgencyFilter}
+                  onChange={(e) => {
+                    setUrgencyFilter(e.target.value);
+                    setPage(1);
+                  }}
+                  className="rounded-xl border border-ukBorder bg-white px-3.5 py-2.5 text-sm font-bold text-ukNavy"
+                >
+                  <option value="all">{vt.care.allUrgency}</option>
+                  <option value="urgent">{vt.record.urgencyUrgent}</option>
+                  <option value="many">{vt.record.urgencyMany}</option>
+                  <option value="one">{vt.record.urgencyOne}</option>
+                </select>
+
+                <select
+                  aria-label={vt.care.allDistricts}
+                  value={districtFilter}
+                  onChange={(e) => {
+                    setDistrictFilter(e.target.value);
+                    setPage(1);
+                  }}
+                  className="rounded-xl border border-ukBorder bg-white px-3.5 py-2.5 text-sm font-bold text-ukNavy"
+                >
+                  <option value="all">{vt.care.allDistricts}</option>
+                  <option value="Confirm on Call">{vt.care.districtConfirm}</option>
+                  {UTTARAKHAND_DISTRICTS.map((dist) => (
+                    <option key={dist} value={dist}>
+                      {getDistrictDisplay(dist, isDevanagari)}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <p className="text-[11px] font-semibold text-slate-600">{vt.care.sortUrgentHint}</p>
+            </div>
+
+            {/* Queue List */}
+            {paginated.length === 0 ? (
+              <div className="bg-white rounded-2xl border-2 border-dashed border-ukBorder p-10 text-center space-y-3">
+                <Mic className="w-10 h-10 text-slate-500 mx-auto" aria-hidden="true" />
+                <h2 className="text-lg font-extrabold text-ukNavy">{vt.care.emptyTitle}</h2>
+                <p className="text-sm text-slate-600 max-w-md mx-auto">{vt.care.emptySub}</p>
+                <button
+                  type="button"
+                  onClick={() => navigateTo('voice', { lang })}
+                  className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-ukSaffron hover:bg-ukSaffronDark text-white text-sm font-extrabold"
+                >
+                  <Mic className="w-4 h-4" aria-hidden="true" />
+                  <span>{vt.care.openVoiceBtn}</span>
+                </button>
+              </div>
+            ) : (
+              <div className="space-y-4">
+                {paginated.map((item) => {
+                  const dept = getVoiceDepartmentById(item.categoryId);
+                  const langMeta = LANGUAGES.find((l) => l.code === item.voiceLang);
+                  const noteValue = noteDrafts[item.id] ?? item.officerNote ?? '';
+                  const displayFiledDate =
+                    isDevanagari && item.hi?.filedDate ? item.hi.filedDate : item.filedDate;
+
+                  return (
+                    <article
+                      key={item.id}
+                      className="bg-white rounded-2xl border-2 border-slate-200 p-4 sm:p-5 shadow-sm space-y-4"
+                    >
+                      <div className="flex flex-col md:flex-row md:items-start justify-between gap-4">
+                        <div className="flex items-start gap-3.5 min-w-0">
+                          <img
+                            src={dept.image}
+                            alt={vt.dept.labels[dept.id]}
+                            className="w-16 h-16 sm:w-20 sm:h-20 rounded-2xl object-cover border-2 border-ukBorder shrink-0"
+                          />
+                          <div className="min-w-0 space-y-1">
+                            <div className="flex items-center gap-2 flex-wrap">
+                              <span className="font-mono text-xs font-extrabold text-ukSaffron bg-orange-50 px-2 py-0.5 rounded border border-ukSaffron">
+                                {item.id}
+                              </span>
+                              {getStatusBadge(item.callbackStatus)}
+                              {renderSlaBadge(item)}
+                              {item.urgency === 'urgent' && (
+                                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-extrabold bg-rose-100 text-rose-900 border border-rose-700">
+                                  <AlertTriangle className="w-3 h-3" aria-hidden="true" />
+                                  <span>{vt.record.urgencyUrgent}</span>
+                                </span>
+                              )}
+                              {item.urgency === 'many' && (
+                                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-extrabold bg-amber-100 text-amber-950 border border-amber-600">
+                                  <Users className="w-3 h-3" aria-hidden="true" />
+                                  <span>{vt.record.urgencyMany}</span>
+                                </span>
+                              )}
+                              {item.isDemoSample && (
+                                <span className="px-2 py-0.5 rounded-full text-[11px] font-extrabold bg-slate-200 text-slate-900 border border-slate-400">
+                                  {vt.care.sampleBadge}
+                                </span>
+                              )}
+                              {langMeta && (
+                                <span className="px-2 py-0.5 rounded-full text-[11px] font-bold bg-indigo-50 text-indigo-900 border border-indigo-300">
+                                  {langMeta.native}
+                                </span>
+                              )}
+                            </div>
+
+                            <h2 className="text-base sm:text-lg font-extrabold text-ukNavy">
+                              {vt.dept.labels[dept.id]}{' '}
+                              <span className="text-xs font-semibold text-slate-600">
+                                ({getDepartmentDisplay(item.department, isDevanagari)})
+                              </span>
+                            </h2>
+
+                            <p className="text-xs text-slate-600 flex items-center gap-1.5 flex-wrap">
+                              <Clock className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                              <span>{displayFiledDate}</span>
+                              {item.audioDurationSec > 0 && (
+                                <span>• {formatDuration(item.audioDurationSec)}</span>
+                              )}
+                              <span>• {item.district === 'Confirm on Call' ? vt.care.districtConfirm : getDistrictDisplay(item.district, isDevanagari)}</span>
+                            </p>
+                          </div>
                         </div>
 
-                        <h2 className="text-base sm:text-lg font-extrabold text-ukNavy">
-                          {vt.dept.labels[dept.id]}
-                        </h2>
-
-                        <p className="text-xs text-slate-600 flex items-center gap-1.5 flex-wrap">
-                          <Clock className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                          <span>{item.filedDate}</span>
-                          {item.audioDurationSec > 0 && (
-                            <span>• {formatDuration(item.audioDurationSec)}</span>
-                          )}
-                          <span>• {vt.care.districtConfirm}</span>
-                        </p>
-                      </div>
-                    </div>
-
-                    {/* Right: Prominent Phone + One-Tap Call Back */}
-                    <div className="flex items-center gap-2.5 shrink-0 bg-emerald-50 border-2 border-ukEmerald rounded-2xl p-2.5">
-                      <span className="font-mono text-sm sm:text-base font-extrabold text-ukNavy pl-1">
-                        {formatPhoneDisplay(item.mobile)}
-                      </span>
-                      <a
-                        href={`tel:+91${item.mobile}`}
-                        className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-ukEmerald hover:bg-emerald-800 text-white text-xs sm:text-sm font-extrabold shadow-sm"
-                      >
-                        <PhoneCall className="w-4 h-4" aria-hidden="true" />
-                        <span>{vt.care.callBackBtn}</span>
-                      </a>
-                    </div>
-                  </div>
-
-                  {/* Audio Player */}
-                  <VoiceAudioPlayer
-                    audioId={item.audioId}
-                    isDemoSample={Boolean(item.isDemoSample)}
-                    demoAudioVariant={item.demoAudioVariant || 'water'}
-                    durationSec={item.audioDurationSec || 0}
-                    vt={vt}
-                    compact
-                  />
-
-                  {/* Citizen Photo + GPS Map Link (when provided) */}
-                  {(item.photoId || item.location) && (
-                    <div className="flex flex-wrap items-center gap-3">
-                      {item.photoId && (
-                        <VoicePhotoViewer
-                          photoId={item.photoId}
-                          sizeBytes={item.photoSizeBytes || 0}
-                          vt={vt}
-                          compact
-                        />
-                      )}
-                      {item.location && (
-                        <a
-                          href={`https://www.google.com/maps?q=${item.location.lat},${item.location.lng}`}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="inline-flex items-center gap-2 px-3.5 py-2.5 rounded-xl bg-emerald-50 hover:bg-emerald-100 border-2 border-ukEmerald text-emerald-950 text-xs font-extrabold shadow-sm"
-                        >
-                          <MapPin className="w-4 h-4 text-ukEmerald shrink-0" aria-hidden="true" />
-                          <span>{vt.care.openInMapsBtn}</span>
-                          <span className="font-mono text-[11px] text-slate-700 hidden sm:inline">
-                            ({item.location.lat.toFixed(4)}, {item.location.lng.toFixed(4)})
+                        <div className="flex items-center gap-2.5 shrink-0 bg-emerald-50 border-2 border-ukEmerald rounded-2xl p-2.5">
+                          <span className="font-mono text-sm sm:text-base font-extrabold text-ukNavy pl-1">
+                            {formatPhoneDisplay(item.mobile)}
                           </span>
-                          <ExternalLink className="w-3.5 h-3.5 text-ukEmerald shrink-0" aria-hidden="true" />
-                        </a>
-                      )}
-                    </div>
-                  )}
-
-                  {/* Status Switcher + Officer Note + Delete */}
-                  <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 pt-2 border-t border-slate-100 items-end">
-                    <div className="lg:col-span-3">
-                      <label
-                        htmlFor={`status-${item.id}`}
-                        className="block text-xs font-bold text-slate-600 mb-1"
-                      >
-                        {vt.care.statusLabel}
-                      </label>
-                      <select
-                        id={`status-${item.id}`}
-                        value={item.callbackStatus}
-                        onChange={(e) => handleStatusChange(item, e.target.value)}
-                        className="w-full rounded-xl border border-ukBorder bg-white px-3 py-2 text-xs sm:text-sm font-bold text-ukNavy"
-                      >
-                        <option value="pending_morning_call">{vt.care.filterPending}</option>
-                        <option value="called">{vt.care.filterCalled}</option>
-                        <option value="resolved">{vt.care.filterResolved}</option>
-                      </select>
-                    </div>
-
-                    <div className="lg:col-span-7">
-                      <label
-                        htmlFor={`note-${item.id}`}
-                        className="block text-xs font-bold text-slate-600 mb-1"
-                      >
-                        {vt.care.noteLabel}
-                      </label>
-                      <div className="flex gap-2">
-                        <input
-                          id={`note-${item.id}`}
-                          type="text"
-                          value={noteValue}
-                          onChange={(e) =>
-                            setNoteDrafts((prev) => ({ ...prev, [item.id]: e.target.value }))
-                          }
-                          placeholder={vt.care.notePlaceholder}
-                          className="flex-1 rounded-xl border border-ukBorder bg-white px-3 py-2 text-xs sm:text-sm text-slate-900 placeholder:text-slate-600"
-                        />
-                        <button
-                          type="button"
-                          onClick={() => handleSaveNote(item)}
-                          className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-ukNavy hover:bg-ukNavyDark text-white text-xs font-bold shrink-0"
-                        >
-                          <Save className="w-3.5 h-3.5" aria-hidden="true" />
-                          <span>{savedNoticeId === item.id ? vt.care.savedBadge : vt.care.saveNoteBtn}</span>
-                        </button>
+                          <a
+                            href={`tel:+91${item.mobile}`}
+                            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-ukEmerald hover:bg-emerald-800 text-white text-xs sm:text-sm font-extrabold shadow-sm"
+                          >
+                            <PhoneCall className="w-4 h-4" aria-hidden="true" />
+                            <span>{vt.care.callBackBtn}</span>
+                          </a>
+                        </div>
                       </div>
-                    </div>
 
-                    <div className="lg:col-span-2 flex justify-end">
-                      <button
-                        type="button"
-                        onClick={() => handleDelete(item)}
-                        className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-rose-50 hover:bg-rose-100 border border-rose-700 text-rose-900 text-xs font-bold"
-                      >
-                        <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
-                        <span>{vt.care.deleteBtn}</span>
-                      </button>
-                    </div>
+                      <VoiceAudioPlayer
+                        audioId={item.audioId}
+                        isDemoSample={Boolean(item.isDemoSample)}
+                        demoAudioVariant={item.demoAudioVariant || 'water'}
+                        durationSec={item.audioDurationSec || 0}
+                        vt={vt}
+                        compact
+                      />
+
+                      {(item.photoId || item.location) && (
+                        <div className="flex flex-wrap items-center gap-3">
+                          {item.photoId && (
+                            <VoicePhotoViewer
+                              photoId={item.photoId}
+                              sizeBytes={item.photoSizeBytes || 0}
+                              vt={vt}
+                              compact
+                            />
+                          )}
+                          {item.location && (
+                            <a
+                              href={`https://www.google.com/maps?q=${item.location.lat},${item.location.lng}`}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="inline-flex items-center gap-2 px-3.5 py-2.5 rounded-xl bg-emerald-50 hover:bg-emerald-100 border-2 border-ukEmerald text-emerald-950 text-xs font-extrabold shadow-sm"
+                            >
+                              <MapPin className="w-4 h-4 text-ukEmerald shrink-0" aria-hidden="true" />
+                              <span>{vt.care.openInMapsBtn}</span>
+                              <span className="font-mono text-[11px] text-slate-700 hidden sm:inline">
+                                ({item.location.lat.toFixed(4)}, {item.location.lng.toFixed(4)})
+                              </span>
+                              <ExternalLink className="w-3.5 h-3.5 text-ukEmerald shrink-0" aria-hidden="true" />
+                              <span className="sr-only"> ({t.common.opensInNewTab})</span>
+                            </a>
+                          )}
+                        </div>
+                      )}
+
+                      <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 pt-2 border-t border-slate-100 items-end">
+                        <div className="lg:col-span-3">
+                          <label
+                            htmlFor={`status-${item.id}`}
+                            className="block text-xs font-bold text-slate-600 mb-1"
+                          >
+                            {vt.care.statusLabel}
+                          </label>
+                          <select
+                            id={`status-${item.id}`}
+                            value={item.callbackStatus}
+                            onChange={(e) => handleStatusChange(item, e.target.value)}
+                            className="w-full rounded-xl border border-ukBorder bg-white px-3 py-2 text-xs sm:text-sm font-bold text-ukNavy"
+                          >
+                            <option value="pending_morning_call">{vt.care.filterPending}</option>
+                            <option value="called">{vt.care.filterCalled}</option>
+                            <option value="resolved">{vt.care.filterResolved}</option>
+                          </select>
+                        </div>
+
+                        <div className="lg:col-span-6">
+                          <label
+                            htmlFor={`note-${item.id}`}
+                            className="block text-xs font-bold text-slate-600 mb-1"
+                          >
+                            {vt.care.noteLabel}
+                          </label>
+                          <div className="flex gap-2">
+                            <input
+                              id={`note-${item.id}`}
+                              type="text"
+                              value={noteValue}
+                              onChange={(e) =>
+                                setNoteDrafts((prev) => ({ ...prev, [item.id]: e.target.value }))
+                              }
+                              placeholder={vt.care.notePlaceholder}
+                              className="flex-1 rounded-xl border border-ukBorder bg-white px-3 py-2 text-xs sm:text-sm text-slate-900 placeholder:text-slate-600"
+                            />
+                            <button
+                              type="button"
+                              onClick={() => handleSaveNote(item)}
+                              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-ukNavy hover:bg-ukNavyDark text-white text-xs font-bold shrink-0"
+                            >
+                              <Save className="w-3.5 h-3.5" aria-hidden="true" />
+                              <span>{savedNoticeId === item.id ? vt.care.savedBadge : vt.care.saveNoteBtn}</span>
+                            </button>
+                          </div>
+                        </div>
+
+                        <div className="lg:col-span-3 flex justify-end gap-2">
+                          {confirmDeleteId === item.id ? (
+                            <>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  deleteComplaint(item.id);
+                                  setConfirmDeleteId(null);
+                                }}
+                                className="inline-flex items-center gap-1 px-3 py-2 rounded-xl bg-rose-700 hover:bg-rose-800 text-white text-xs font-bold"
+                              >
+                                <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
+                                <span>{vt.care.confirmDeleteBtn}</span>
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => setConfirmDeleteId(null)}
+                                className="px-3 py-2 rounded-xl bg-white border border-ukBorder text-ukNavy text-xs font-bold"
+                              >
+                                {vt.care.cancelBtn}
+                              </button>
+                            </>
+                          ) : (
+                            <button
+                              type="button"
+                              onClick={() => setConfirmDeleteId(item.id)}
+                              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-rose-50 hover:bg-rose-100 border border-rose-700 text-rose-900 text-xs font-bold"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
+                              <span>{vt.care.deleteBtn}</span>
+                            </button>
+                          )}
+                        </div>
+                      </div>
+                    </article>
+                  );
+                })}
+
+                {totalPages > 1 && (
+                  <div className="flex items-center justify-center gap-3 pt-2">
+                    <button
+                      type="button"
+                      disabled={safePage <= 1}
+                      onClick={() => setPage((p) => Math.max(1, p - 1))}
+                      className="px-4 py-2 rounded-xl border border-ukBorder bg-white text-ukNavy text-xs font-bold disabled:opacity-50"
+                    >
+                      {vt.care.prevPage}
+                    </button>
+                    <span className="text-xs font-bold text-ukNavy">
+                      {vt.care.pageLabel} {safePage} / {totalPages}
+                    </span>
+                    <button
+                      type="button"
+                      disabled={safePage >= totalPages}
+                      onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+                      className="px-4 py-2 rounded-xl border border-ukBorder bg-white text-ukNavy text-xs font-bold disabled:opacity-50"
+                    >
+                      {vt.care.nextPage}
+                    </button>
                   </div>
-                </article>
-              );
-            })}
+                )}
+              </div>
+            )}
           </div>
         )}
       </div>

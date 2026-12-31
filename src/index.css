@@ -12,6 +12,33 @@
 
 html {
   scroll-behavior: smooth;
+  font-family: 'Inter', 'Noto Sans Devanagari', 'Kohinoor Devanagari', 'Mangal', system-ui, sans-serif;
+}
+
+/* Clean A4 print styling for verified e-Certificate output (overrides High Contrast mode while printing). */
+@media print {
+  body * {
+    visibility: hidden !important;
+  }
+
+  #printable-certificate,
+  #printable-certificate * {
+    visibility: visible !important;
+  }
+
+  #printable-certificate {
+    position: fixed !important;
+    inset: 0 !important;
+    width: 100% !important;
+    background: #ffffff !important;
+    color: #0f2942 !important;
+    border: 2px solid #0f2942 !important;
+    box-shadow: none !important;
+    padding: 24px !important;
+    margin: 0 !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
 }
 
 /* Dual-ring focus indicator: inner white halo (>= 5.48:1 on navy/saffron/emerald)

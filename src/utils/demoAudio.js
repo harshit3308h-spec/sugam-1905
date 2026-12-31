@@ -1,5 +1,9 @@
 // Generates a gentle, genuinely playable PCM WAV tone blob for clearly labeled Sample Demo entries.
 // Avoids pretending to be a recorded citizen's voice while letting evaluators test audio playback offline.
+//
+// Replacing chimes with real human voice samples later:
+//   1. Record two short (~5s) Hindi/Garhwali sample clips (`demo-water.mp3`, `demo-electricity.mp3`).
+//   2. Place them under `src/assets/audio/` and import them in `VoiceAudioPlayer.jsx` when `isDemoSample` is true.
 
 const SAMPLE_RATE = 22050;
 

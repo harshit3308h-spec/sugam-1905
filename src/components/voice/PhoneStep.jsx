@@ -31,12 +31,6 @@ export default function PhoneStep({
   const isValid = isValidIndianMobile(phone);
   const startsInvalid = phone.length >= 1 && !/^[6-9]/.test(phone[0]);
 
-  useEffect(() => {
-    if (errorMsg && isValid) {
-      setErrorMsg('');
-    }
-  }, [errorMsg, isValid]);
-
   const appendDigit = (digit) => {
     setErrorMsg('');
     if (phone.length >= 10) return;

@@ -17,19 +17,14 @@ export default function VoiceAudioPlayer({
   compact = false,
 }) {
   const audioRef = useRef(null);
-  const [audioUrl, setAudioUrl] = useState(null);
-  const [status, setStatus] = useState('loading'); // 'loading' | 'ready' | 'missing'
+  const sourceKey = `${audioId || ''}:${blob ? 'blob' : ''}:${isDemoSample ? demoAudioVariant : ''}`;
+  const [loaded, setLoaded] = useState({ key: '', url: null, status: 'loading', duration: durationSec || 0 });
   const [isPlaying, setIsPlaying] = useState(false);
   const [currentTime, setCurrentTime] = useState(0);
-  const [totalDuration, setTotalDuration] = useState(durationSec || 0);
 
   useEffect(() => {
     let cancelled = false;
     let createdUrl = null;
-
-    setStatus('loading');
-    setIsPlaying(false);
-    setCurrentTime(0);
 
     async function load() {
       try {
@@ -50,19 +45,21 @@ export default function VoiceAudioPlayer({
         if (cancelled) return;
 
         if (!sourceBlob) {
-          setAudioUrl(null);
-          setStatus('missing');
+          setLoaded({ key: sourceKey, url: null, status: 'missing', duration: durationSec || 0 });
+          setIsPlaying(false);
+          setCurrentTime(0);
           return;
         }
 
         createdUrl = URL.createObjectURL(sourceBlob);
-        setAudioUrl(createdUrl);
-        if (metaDuration > 0) setTotalDuration(metaDuration);
-        setStatus('ready');
+        setLoaded({ key: sourceKey, url: createdUrl, status: 'ready', duration: metaDuration });
+        setIsPlaying(false);
+        setCurrentTime(0);
       } catch {
         if (!cancelled) {
-          setAudioUrl(null);
-          setStatus('missing');
+          setLoaded({ key: sourceKey, url: null, status: 'missing', duration: durationSec || 0 });
+          setIsPlaying(false);
+          setCurrentTime(0);
         }
       }
     }
@@ -75,7 +72,13 @@ export default function VoiceAudioPlayer({
         URL.revokeObjectURL(createdUrl);
       }
     };
-  }, [audioId, blob, isDemoSample, demoAudioVariant, durationSec]);
+  }, [sourceKey, audioId, blob, isDemoSample, demoAudioVariant, durationSec]);
+
+  const status = loaded.key === sourceKey ? loaded.status : 'loading';
+  const audioUrl = loaded.key === sourceKey ? loaded.url : null;
+  const totalDuration = loaded.key === sourceKey ? loaded.duration : durationSec || 0;
+  const setTotalDuration = (d) =>
+    setLoaded((prev) => (prev.key === sourceKey ? { ...prev, duration: d } : prev));
 
   const togglePlay = async () => {
     const el = audioRef.current;

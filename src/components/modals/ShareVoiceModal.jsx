@@ -38,7 +38,6 @@ export default function ShareVoiceModal({ initialLang, onClose }) {
 
   useEffect(() => {
     let cancelled = false;
-    setCopied(false);
 
     QRCode.toDataURL(shareUrl, {
       width: 240,
@@ -135,7 +134,10 @@ export default function ShareVoiceModal({ initialLang, onClose }) {
                   type="button"
                   role="radio"
                   aria-checked={isSelected}
-                  onClick={() => setSelectedLang(item.code)}
+                  onClick={() => {
+                    setSelectedLang(item.code);
+                    setCopied(false);
+                  }}
                   className={`px-3 py-2.5 rounded-xl border-2 text-center transition-all ${
                     isSelected
                       ? 'bg-ukSaffron text-white border-ukSaffron shadow-md font-extrabold'
@@ -207,6 +209,7 @@ export default function ShareVoiceModal({ initialLang, onClose }) {
                 >
                   <MessageCircle className="w-4 h-4 shrink-0" aria-hidden="true" />
                   <span>{vt.share.whatsappBtn}</span>
+                  <span className="sr-only"> (opens in a new tab)</span>
                 </a>
 
                 <button

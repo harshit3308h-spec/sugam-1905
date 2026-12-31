@@ -1,13 +1,21 @@
 // Information popup for About, Gov Orders, Privacy, Contact, Accessibility Statement,
 // Screen Reader Access, Website Policies, Help/FAQ, and Sitemap.
 
-import React from 'react';
-import { X, FileText, ExternalLink } from 'lucide-react';
+import React, { useState } from 'react';
+import { X, FileText, ExternalLink, Trash2, CheckCircle2, ShieldCheck } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import { SERVICES, getLocalizedService } from '../../data/services';
 
 export default function InfoPageModal({ page, onClose }) {
-  const { t, isDevanagari, setActiveModal, navigateTo } = useApp();
+  const { t, isDevanagari, setActiveModal, navigateTo, clearAllLocalData } = useApp();
+  const [confirmClear, setConfirmClear] = useState(false);
+  const [clearedDone, setClearedDone] = useState(false);
+
+  const handleConfirmClear = async () => {
+    await clearAllLocalData();
+    setConfirmClear(false);
+    setClearedDone(true);
+  };
 
   return (
     <div>
@@ -46,6 +54,9 @@ export default function InfoPageModal({ page, onClose }) {
             <p>
               {t.infoModal.aboutP2Start} <strong>{t.infoModal.aboutTeam}</strong> {t.infoModal.aboutP2End}
             </p>
+            <p className="p-3 rounded-xl bg-amber-50 border border-amber-300 text-xs text-amber-950">
+              {t.infoModal.brandingDisclaimer}
+            </p>
           </>
         )}
 
@@ -60,16 +71,77 @@ export default function InfoPageModal({ page, onClose }) {
         )}
 
         {page === 'privacy' && (
-          <>
+          <div className="space-y-4">
             <p>{t.infoModal.privacyP1}</p>
             <p>
               {t.infoModal.privacyP2Start}{' '}
               <code className="bg-slate-100 text-ukNavy px-1 py-0.5 rounded text-xs font-mono">
                 localStorage
               </code>
+              {' / '}
+              <code className="bg-slate-100 text-ukNavy px-1 py-0.5 rounded text-xs font-mono">
+                IndexedDB
+              </code>
               {isDevanagari ? ' में स्थानीय रूप से सहेजी जाती हैं।' : '.'}
             </p>
-          </>
+            <ul className="space-y-2">
+              {t.infoModal.privacyDpdpItems.map((item, idx) => (
+                <li
+                  key={idx}
+                  className="p-3 rounded-xl bg-emerald-50 border border-ukEmerald/40 flex items-start gap-2 text-xs text-emerald-950"
+                >
+                  <ShieldCheck className="w-4 h-4 text-ukEmerald shrink-0 mt-0.5" aria-hidden="true" />
+                  <span>{item}</span>
+                </li>
+              ))}
+            </ul>
+            <div className="rounded-xl bg-rose-50 border border-rose-300 p-4 space-y-2.5">
+              <p className="font-extrabold text-rose-950 text-xs uppercase tracking-wider">
+                {t.infoModal.clearDataTitle}
+              </p>
+              <p className="text-xs text-rose-900">{t.infoModal.clearDataDesc}</p>
+              {clearedDone && (
+                <p
+                  role="status"
+                  className="inline-flex items-center gap-1.5 text-xs font-bold text-ukEmerald bg-white border border-ukEmerald px-3 py-1.5 rounded-lg"
+                >
+                  <CheckCircle2 className="w-4 h-4 shrink-0" aria-hidden="true" />
+                  <span>{t.infoModal.clearDataDone}</span>
+                </p>
+              )}
+              {confirmClear ? (
+                <div className="flex flex-wrap gap-2">
+                  <button
+                    type="button"
+                    onClick={handleConfirmClear}
+                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-rose-700 hover:bg-rose-800 text-white text-xs font-bold"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
+                    <span>{t.infoModal.clearDataConfirm}</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setConfirmClear(false)}
+                    className="px-3.5 py-2 rounded-lg bg-white border border-ukBorder text-ukNavy text-xs font-bold"
+                  >
+                    {t.infoModal.clearDataCancel}
+                  </button>
+                </div>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setClearedDone(false);
+                    setConfirmClear(true);
+                  }}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-white hover:bg-rose-100 border border-rose-700 text-rose-900 text-xs font-bold"
+                >
+                  <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
+                  <span>{t.infoModal.clearDataBtn}</span>
+                </button>
+              )}
+            </div>
+          </div>
         )}
 
         {page === 'contact' && (
@@ -151,14 +223,19 @@ export default function InfoPageModal({ page, onClose }) {
         )}
 
         {page === 'policies' && (
-          <ul className="space-y-2.5">
-            {t.infoModal.policiesList.map((policy) => (
-              <li key={policy.title} className="p-3 rounded-xl bg-slate-50 border border-slate-200">
-                <strong className="block text-ukNavy mb-0.5">{policy.title}</strong>
-                <span>{policy.text}</span>
-              </li>
-            ))}
-          </ul>
+          <div className="space-y-3">
+            <ul className="space-y-2.5">
+              {t.infoModal.policiesList.map((policy) => (
+                <li key={policy.title} className="p-3 rounded-xl bg-slate-50 border border-slate-200">
+                  <strong className="block text-ukNavy mb-0.5">{policy.title}</strong>
+                  <span>{policy.text}</span>
+                </li>
+              ))}
+            </ul>
+            <p className="p-3 rounded-xl bg-amber-50 border border-amber-300 text-xs text-amber-950">
+              {t.infoModal.brandingDisclaimer}
+            </p>
+          </div>
         )}
 
         {page === 'help' && (

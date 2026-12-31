@@ -1,16 +1,21 @@
-// Shared app state: language, accessibility settings, search/filter, complaints, surveys, login, active page, and active modal.
+// Shared app state: language, accessibility settings, search/filter, complaints, surveys, demo session,
+// active page, hash routes (#home, #portals, #voice?lang=XX, #care, #cert?id=...), and active modal.
 
 import React, { createContext, useContext, useState, useEffect, useRef } from 'react';
 import { TRANSLATIONS } from '../data/translations';
 import { INITIAL_COMPLAINTS, INITIAL_VOICE_DEMO_COMPLAINTS } from '../data/complaints';
 import { parseHashRoute, isValidLang } from '../utils/shareLink';
 import { stopSpeech } from '../utils/speech';
+import { clearAllMediaClips, deleteAudioClip, deletePhotoClip } from '../utils/voiceStorage';
+import { computeSlaDueAt, nextEscalationLevel } from '../data/uttarakhandLocations';
 
 const AppContext = createContext(null);
 
 const STORAGE_KEY_COMPLAINTS = 'sugam_1905_complaints_v1';
 const STORAGE_KEY_SURVEYS = 'sugam_1905_surveys_v1';
 const STORAGE_KEY_DEMO_DISMISSED = 'sugam_1905_voice_demo_dismissed_v1';
+const SESSION_KEY_USER = 'sugam_1905_demo_session_v1';
+export const SESSION_KEY_FORM_DRAFT = 'sugam_1905_form_draft_v1';
 
 // Regional UI keys use Devanagari script; map them to 'hi' so screen readers pick a Devanagari voice cleanly.
 const HTML_LANG_MAP = {
@@ -22,9 +27,13 @@ const HTML_LANG_MAP = {
 };
 
 function readInitialRoute() {
-  if (typeof window === 'undefined') return { page: 'home', lang: null };
+  if (typeof window === 'undefined') return { page: 'home', lang: null, certId: null };
   const parsed = parseHashRoute(window.location.hash);
-  return { page: parsed.page || 'home', lang: parsed.lang };
+  return {
+    page: parsed.page || 'home',
+    lang: parsed.lang,
+    certId: parsed.certId || null,
+  };
 }
 
 function isDemoDismissed() {
@@ -35,25 +44,61 @@ function isDemoDismissed() {
   }
 }
 
-export function AppProvider({ children }) {
-  const initialRoute = useRef(readInitialRoute()).current;
+function readInitialUser() {
+  try {
+    const raw = sessionStorage.getItem(SESSION_KEY_USER);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    if (parsed && (parsed.role === 'citizen' || parsed.role === 'officer') && parsed.name) {
+      return {
+        role: parsed.role,
+        name: parsed.name,
+        identifier: parsed.identifier || '',
+        departmentScope: parsed.departmentScope || 'all',
+        districtScope: parsed.districtScope || 'all',
+      };
+    }
+  } catch {
+    // Ignore storage errors
+  }
+  return null;
+}
 
-  const [lang, setLang] = useState(() => (initialRoute.lang && isValidLang(initialRoute.lang) ? initialRoute.lang : 'en'));
+function stageLabel(stage) {
+  if (stage === 4) return 'Resolved';
+  if (stage === 3) return 'Field Verification';
+  if (stage === 2) return 'Assigned to Dept';
+  return 'Registered';
+}
+
+export function AppProvider({ children }) {
+  const [initialRoute] = useState(readInitialRoute);
+
+  // Bare `#voice` (without explicit `?lang=`) defaults to Hindi ('hi') for rural non-readers.
+  const [lang, setLang] = useState(() => {
+    if (initialRoute.lang && isValidLang(initialRoute.lang)) return initialRoute.lang;
+    if (initialRoute.page === 'voice') return 'hi';
+    return 'en';
+  });
   const [highContrast, setHighContrast] = useState(false);
   const [fontScale, setFontScale] = useState('normal'); // 'small' | 'normal' | 'large'
   const [searchQuery, setSearchQuery] = useState('');
   const [activePillar, setActivePillar] = useState('all');
   const [grievanceTab, setGrievanceTab] = useState('register'); // 'register' | 'track'
   const [trackedId, setTrackedId] = useState('UK-1905-2026-1001');
-  const [user, setUser] = useState(null); // { role: 'citizen' | 'officer', name, identifier }
+  const [user, setUserState] = useState(readInitialUser);
   const [activePage, setActivePage] = useState(initialRoute.page); // 'home' | 'portals' | 'voice' | 'care'
   const [voiceDemosHidden, setVoiceDemosHidden] = useState(isDemoDismissed);
   const pendingScrollRef = useRef(null);
 
-  // Active modal object (or null when closed). See ModalContainer.jsx for all supported `type` values.
-  const [activeModal, setActiveModal] = useState(null);
+  // Active modal object (or null when closed). See ModalContainer.jsx for supported `type` values.
+  const [activeModal, setActiveModal] = useState(() =>
+    initialRoute.certId
+      ? { type: 'certificate', tab: 'verify', certId: initialRoute.certId }
+      : null
+  );
 
-  // Persistent complaints in localStorage (merges 2 clearly labeled sample voice demos once unless dismissed)
+  // Persistent complaints in localStorage (merges clearly labeled sample voice demos once unless dismissed)
   const [complaints, setComplaints] = useState(() => {
     const dismissed = isDemoDismissed();
     try {
@@ -89,6 +134,19 @@ export function AppProvider({ children }) {
     }
     return [];
   });
+
+  const setUser = (nextUser) => {
+    setUserState(nextUser);
+    try {
+      if (nextUser) {
+        sessionStorage.setItem(SESSION_KEY_USER, JSON.stringify(nextUser));
+      } else {
+        sessionStorage.removeItem(SESSION_KEY_USER);
+      }
+    } catch {
+      // Ignore storage errors
+    }
+  };
 
   // Sync <html lang="..."> when switching languages
   useEffect(() => {
@@ -131,26 +189,97 @@ export function AppProvider({ children }) {
     }
   }, [surveys]);
 
-  // Stop speech synthesis whenever leaving the voice complaint page
+  // Stop speech synthesis whenever leaving the voice complaint page or switching modal
   useEffect(() => {
-    if (activePage !== 'voice') {
-      stopSpeech();
-    }
-  }, [activePage]);
+    stopSpeech();
+  }, [activePage, activeModal]);
 
   const addComplaint = (newComplaint) => {
     setComplaints((prev) => [newComplaint, ...prev]);
     setTrackedId(newComplaint.id);
   };
 
-  const updateComplaint = (id, patch) => {
+  const updateComplaint = (id, patch, actorLabel = 'Officer Desk') => {
     setComplaints((prev) =>
-      prev.map((item) => (item.id === id ? { ...item, ...patch } : item))
+      prev.map((item) => {
+        if (item.id !== id) return item;
+        const nextStage = patch.stage ?? item.stage;
+        const nextNote = patch.officerNote ?? item.officerNote;
+        const nextCallbackStatus = patch.callbackStatus ?? item.callbackStatus;
+        const changedMeaningfully =
+          nextStage !== item.stage ||
+          nextNote !== item.officerNote ||
+          nextCallbackStatus !== item.callbackStatus;
+
+        const existingHistory = Array.isArray(item.statusHistory) ? item.statusHistory : [];
+        const statusHistory = patch.statusHistory
+          ? patch.statusHistory
+          : changedMeaningfully
+            ? [
+                ...existingHistory,
+                {
+                  stage: nextStage,
+                  status: nextCallbackStatus === 'called' && nextStage === 3
+                    ? 'Called Back'
+                    : stageLabel(nextStage),
+                  note: nextNote,
+                  noteHi: patch.hi?.officerNote || nextNote,
+                  timestamp: new Date().toISOString(),
+                  actor: actorLabel,
+                },
+              ]
+            : existingHistory;
+
+        return { ...item, ...patch, statusHistory };
+      })
+    );
+  };
+
+  const reopenComplaint = (id, reason = '') => {
+    const cleanReason = String(reason || '').trim() || 'Citizen requested re-open and review.';
+    setComplaints((prev) =>
+      prev.map((item) => {
+        if (item.id !== id) return item;
+        const nextLevel = nextEscalationLevel(item.escalationLevel || 'L1');
+        const now = new Date();
+        const nextDue = computeSlaDueAt(item.categoryId || 'other', now);
+        const noteEn = `Re-opened & escalated to ${nextLevel}: ${cleanReason}`;
+        const noteHi = `पुनः खोली गई एवं ${nextLevel} पर अग्रेषित: ${cleanReason}`;
+        const existingHistory = Array.isArray(item.statusHistory) ? item.statusHistory : [];
+        return {
+          ...item,
+          stage: 2,
+          reopened: true,
+          escalationLevel: nextLevel,
+          callbackStatus: item.source === 'voice' ? 'pending_morning_call' : item.callbackStatus,
+          slaDueAt: nextDue,
+          officerNote: noteEn,
+          hi: item.hi
+            ? { ...item.hi, officerNote: noteHi }
+            : { subject: item.subject, description: item.description, filedDate: item.filedDate, officerNote: noteHi },
+          statusHistory: [
+            ...existingHistory,
+            {
+              stage: 2,
+              status: `Re-opened (${nextLevel})`,
+              note: noteEn,
+              noteHi,
+              timestamp: now.toISOString(),
+              actor: 'Citizen Escalation',
+            },
+          ],
+        };
+      })
     );
   };
 
   const deleteComplaint = (id) => {
-    setComplaints((prev) => prev.filter((item) => item.id !== id));
+    setComplaints((prev) => {
+      const target = prev.find((item) => item.id === id);
+      if (target?.audioId) deleteAudioClip(target.audioId).catch(() => {});
+      if (target?.photoId) deletePhotoClip(target.photoId).catch(() => {});
+      return prev.filter((item) => item.id !== id);
+    });
   };
 
   const dismissVoiceDemos = () => {
@@ -177,16 +306,44 @@ export function AppProvider({ children }) {
     });
   };
 
+  const clearAllLocalData = async () => {
+    try {
+      localStorage.removeItem(STORAGE_KEY_COMPLAINTS);
+      localStorage.removeItem(STORAGE_KEY_SURVEYS);
+      localStorage.removeItem(STORAGE_KEY_DEMO_DISMISSED);
+    } catch {
+      // Ignore storage errors
+    }
+    try {
+      sessionStorage.removeItem(SESSION_KEY_USER);
+      sessionStorage.removeItem(SESSION_KEY_FORM_DRAFT);
+    } catch {
+      // Ignore storage errors
+    }
+    const mediaRes = await clearAllMediaClips();
+    setUserState(null);
+    setVoiceDemosHidden(false);
+    setSurveys([]);
+    setComplaints([...INITIAL_VOICE_DEMO_COMPLAINTS, ...INITIAL_COMPLAINTS]);
+    setTrackedId('UK-1905-2026-1001');
+    return { ok: true, mediaCleared: mediaRes.ok };
+  };
+
   const addSurvey = (surveyEntry) => {
     setSurveys((prev) => [surveyEntry, ...prev]);
   };
 
-  // Keep active page (and #voice?lang=XX language) in sync with browser Back / Forward & direct links
+  // Keep active page, #voice?lang=XX, and #cert?id=XXXX in sync with browser Back / Forward & direct links
   useEffect(() => {
     const syncFromHash = () => {
-      const { page, lang: hashLang } = parseHashRoute(window.location.hash);
+      const { page, lang: hashLang, certId } = parseHashRoute(window.location.hash);
       if (hashLang && isValidLang(hashLang)) {
         setLang(hashLang);
+      } else if (page === 'voice') {
+        setLang('hi');
+      }
+      if (certId) {
+        setActiveModal({ type: 'certificate', tab: 'verify', certId });
       }
       if (page) {
         setActivePage(page);
@@ -266,7 +423,11 @@ export function AppProvider({ children }) {
       return;
     }
 
-    if (['#portals', '#care'].includes(window.location.hash) || window.location.hash.startsWith('#voice')) {
+    if (
+      ['#portals', '#care'].includes(window.location.hash) ||
+      window.location.hash.startsWith('#voice') ||
+      window.location.hash.startsWith('#cert')
+    ) {
       window.history.pushState(null, '', window.location.pathname + window.location.search);
     }
 
@@ -311,10 +472,12 @@ export function AppProvider({ children }) {
         complaints,
         addComplaint,
         updateComplaint,
+        reopenComplaint,
         deleteComplaint,
         voiceDemosHidden,
         dismissVoiceDemos,
         restoreVoiceDemos,
+        clearAllLocalData,
         pendingVoiceCount,
         surveys,
         addSurvey,

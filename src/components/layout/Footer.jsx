@@ -1,11 +1,11 @@
 // Site footer: official address, clickable contacts, GIGW 3.0 policies, and prototype ownership / last updated line.
 
 import React from 'react';
-import { MapPin, PhoneCall, Mail, Star, ShieldCheck } from 'lucide-react';
+import { MapPin, PhoneCall, Mail, Star, ShieldCheck, Lock } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 
 export default function Footer() {
-  const { t, lang, setActiveModal, setGrievanceTab, navigateTo } = useApp();
+  const { t, lang, user, setActiveModal, setGrievanceTab, navigateTo } = useApp();
 
   return (
     <footer className="bg-ukNavyDark text-slate-200 border-t-4 border-ukSaffronLight">
@@ -182,9 +182,10 @@ export default function Footer() {
                 <button
                   type="button"
                   onClick={() => navigateTo('care')}
-                  className="hover:text-ukSaffronLight transition-colors text-left"
+                  className="inline-flex items-center gap-1.5 hover:text-ukSaffronLight transition-colors text-left"
                 >
-                  {t.footer.careQueueLink}
+                  {user?.role !== 'officer' && <Lock className="w-3.5 h-3.5 text-ukSaffronLight shrink-0" aria-hidden="true" />}
+                  <span>{t.footer.careQueueLink}</span>
                 </button>
               </li>
             </ul>

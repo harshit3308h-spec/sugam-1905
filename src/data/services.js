@@ -89,7 +89,7 @@ export const SERVICES = [
       'Applicant Mobile Number',
       'Date of Application Submission',
     ],
-    portalUrl: 'https://socialwelfare.uk.gov.in/rts-act/',
+    portalUrl: 'https://urtsc.org/',
     supportsCertVerify: false,
     hi: {
       department: 'उत्तराखंड सेवा का अधिकार आयोग',
@@ -153,6 +153,7 @@ export const SERVICES = [
       'Active Mobile Number & Emergency Contact',
       'Local Residence Address (for Tenant/Character Verification)',
     ],
+    // NOTE: Click-verify before live demo that this scheme slug resolves directly to Uttarakhand Gaura Shakti.
     portalUrl: 'https://www.myscheme.gov.in/schemes/gsy',
     supportsCertVerify: true,
     hi: {
@@ -183,6 +184,7 @@ export const SERVICES = [
       'Aadhaar Card linked to Mobile',
       'State Ration Card (NFSA / SFSA)',
     ],
+    // NOTE: Points to national ABDM portal; click-verify if switching to Uttarakhand State Health Authority URL.
     portalUrl: 'https://abdm.gov.in/',
     supportsCertVerify: true,
     hi: {

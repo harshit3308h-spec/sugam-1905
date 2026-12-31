@@ -1,0 +1,19 @@
+{
+  "name": "SUGAM 1905 — Uttarakhand CM Helpline & Voice Portal",
+  "short_name": "SUGAM 1905",
+  "description": "GIGW 3.0 aligned citizen portal prototype for Uttarakhand CM Helpline 1905, Apuni Sarkar, and 5-language picture/voice complaints.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#0F2942",
+  "theme_color": "#0F2942",
+  "lang": "hi-IN",
+  "icons": [
+    {
+      "src": "./icon.svg",
+      "sizes": "192x192 512x512",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

@@ -1,3 +1,5 @@
+> **⚠️ ARCHIVED HISTORICAL AUDIT (2026-11-22):** This document describes an **early 20-file snapshot** of `sugam-1905` before the Voice Complaint mode (`#voice`), Officer Queue (`#care`), Analytics Dashboard, DPDP consent/privacy controls, ESLint, Vitest, and PWA shell were added. Many findings listed below are already fixed. See [README.md](../README.md) and [ARCHITECTURE_AND_PILOT.md](./ARCHITECTURE_AND_PILOT.md) for current documentation.
+
 # Codebase Audit and Diagnostic Report: `sugam-1905`
 
 **Project:** SUGAM 1905 (सुगम 1905) — Uttarakhand CM Helpline 1905 & Apuni Sarkar Citizen Portal  

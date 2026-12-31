@@ -1,38 +1,73 @@
-// e-Certificate verification and download popup (honors `initialTab`: 'verify' or 'download').
+// Printable e-Certificate verification & download popup with real scannable QR code (`#cert?id=...`),
+// localized Devanagari/English layout, CSS `@media print` A4 output, and localized text summary fallback.
 
-import React, { useState } from 'react';
-import { X, ShieldCheck, CheckCircle2, Download, AlertCircle } from 'lucide-react';
+import React, { useEffect, useState } from 'react';
+import QRCode from 'qrcode';
+import { X, ShieldCheck, CheckCircle2, Download, Printer, AlertCircle } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import { SAMPLE_CERTIFICATES } from '../../data/certificates';
+import { buildCertificateVerifyUrl } from '../../utils/shareLink';
+import UttarakhandEmblem from '../common/UttarakhandEmblem';
 
 const DEFAULT_CERT_ID = 'UK-CERT-2026-7741';
 
-export default function CertificateModal({ initialTab = 'verify', onClose }) {
+export default function CertificateModal({ initialTab = 'verify', initialCertId = null, onClose }) {
   const { t, isDevanagari } = useApp();
+  const normalizedInitialId = initialCertId ? String(initialCertId).trim().toUpperCase() : DEFAULT_CERT_ID;
   const [activeTab, setActiveTab] = useState(initialTab === 'download' ? 'download' : 'verify');
-  const [certInput, setCertInput] = useState(DEFAULT_CERT_ID);
-  const [verifiedCert, setVerifiedCert] = useState(SAMPLE_CERTIFICATES[DEFAULT_CERT_ID]);
-  const [certError, setCertError] = useState('');
+  const [certInput, setCertInput] = useState(normalizedInitialId);
+  const [verifiedCert, setVerifiedCert] = useState(SAMPLE_CERTIFICATES[normalizedInitialId] || null);
+  const [certError, setCertError] = useState(() =>
+    SAMPLE_CERTIFICATES[normalizedInitialId] ? '' : t.certificateModal.notFound
+  );
   const [downloadedId, setDownloadedId] = useState('');
+  const [qrDataUrl, setQrDataUrl] = useState('');
+
+  useEffect(() => {
+    let cancelled = false;
+    if (!verifiedCert) {
+      return undefined;
+    }
+    const verifyUrl = buildCertificateVerifyUrl(verifiedCert.id);
+    QRCode.toDataURL(verifyUrl, {
+      width: 180,
+      margin: 1,
+      errorCorrectionLevel: 'M',
+      color: { dark: '#0F2942', light: '#FFFFFF' },
+    })
+      .then((url) => {
+        if (!cancelled) setQrDataUrl(url);
+      })
+      .catch(() => {
+        if (!cancelled) setQrDataUrl('');
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [verifiedCert]);
 
   const handleDownloadCert = (cert) => {
+    const hi = isDevanagari && cert.hi ? cert.hi : null;
     const content = [
       '======================================================',
-      '   GOVERNMENT OF UTTARAKHAND — APUNI SARKAR e-PORTAL  ',
+      isDevanagari
+        ? '      उत्तराखंड सरकार — अपनी सरकार ई-पोर्टल           '
+        : '   GOVERNMENT OF UTTARAKHAND — APUNI SARKAR e-PORTAL  ',
       '======================================================',
-      `Certificate ID   : ${cert.id}`,
-      `Certificate Type : ${cert.type} (${cert.hindiType})`,
-      `Citizen Name     : ${cert.holderName}`,
-      `Father's Name    : ${cert.fatherName}`,
-      `District / Tehsil: ${cert.district} / ${cert.tehsil}`,
-      `Issue Date       : ${cert.issueDate}`,
-      `Issuing Authority: ${cert.issuingAuthority}`,
-      `Verification     : ${cert.status}`,
+      `${t.certificateModal.inputLabel}   : ${cert.id}`,
+      `Type             : ${isDevanagari ? cert.hindiType : cert.type}`,
+      `${t.certificateModal.holderName}     : ${hi ? hi.holderName : cert.holderName}`,
+      `${t.certificateModal.fatherName}    : ${hi ? hi.fatherName : cert.fatherName}`,
+      `${t.certificateModal.districtTehsil}: ${hi ? `${hi.district} / ${hi.tehsil}` : `${cert.district} / ${cert.tehsil}`}`,
+      `${t.certificateModal.issueDate}       : ${hi ? hi.issueDate : cert.issueDate}`,
+      `${t.certificateModal.issuingAuthority}: ${hi ? hi.issuingAuthority : cert.issuingAuthority}`,
+      `Status           : ${hi ? hi.status : cert.status}`,
+      `Verify Link      : ${buildCertificateVerifyUrl(cert.id)}`,
       '======================================================',
-      'Digitally Verified via SUGAM 1905 Citizen Portal',
+      t.certificateModal.watermark,
     ].join('\n');
 
-    const blob = new Blob([content], { type: 'text/plain;charset=utf-8' });
+    const blob = new Blob([`\uFEFF${content}`], { type: 'text/plain;charset=utf-8' });
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
     link.href = url;
@@ -42,6 +77,10 @@ export default function CertificateModal({ initialTab = 'verify', onClose }) {
     document.body.removeChild(link);
     URL.revokeObjectURL(url);
     setDownloadedId(cert.id);
+  };
+
+  const handlePrintPdf = () => {
+    window.print();
   };
 
   const handleVerifyCert = (e) => {
@@ -188,51 +227,89 @@ export default function CertificateModal({ initialTab = 'verify', onClose }) {
         )}
 
         {verifiedCert && (
-          <div className="rounded-2xl border-2 border-ukEmerald bg-emerald-50/40 p-5 space-y-4">
-            <div className="flex items-start justify-between gap-3 border-b border-emerald-200 pb-3">
-              <div>
-                <span className="inline-flex items-center gap-1 text-xs font-extrabold text-ukEmerald bg-emerald-100 px-2.5 py-0.5 rounded-full">
-                  <CheckCircle2 className="w-3.5 h-3.5" aria-hidden="true" />
-                  <span>{certHi ? certHi.status : verifiedCert.status}</span>
+          <div className="space-y-4">
+            {/* Printable Certificate Card */}
+            <div
+              id="printable-certificate"
+              className="relative overflow-hidden rounded-2xl border-2 border-ukEmerald bg-white p-5 sm:p-6 space-y-4 shadow-sm"
+            >
+              {/* Official-style Header */}
+              <div className="flex items-center gap-3 border-b-2 border-ukNavy/15 pb-3">
+                <UttarakhandEmblem className="w-12 h-12 shrink-0" />
+                <div className="flex-1 min-w-0">
+                  <p className="text-[11px] font-bold uppercase tracking-wider text-ukSaffron">
+                    {t.govTitle} • Apuni Sarkar
+                  </p>
+                  <h4 className="text-base font-extrabold text-ukNavy leading-snug">
+                    {isDevanagari ? verifiedCert.hindiType : verifiedCert.type}
+                  </h4>
+                  <p className="text-xs text-slate-600">
+                    {isDevanagari ? verifiedCert.type : verifiedCert.hindiType}
+                  </p>
+                </div>
+                <span className="font-mono text-xs font-extrabold text-ukNavy bg-slate-50 px-2.5 py-1 rounded border border-ukBorder shrink-0">
+                  {verifiedCert.id}
                 </span>
-                <h4 className="text-base font-extrabold text-ukNavy mt-1.5">
-                  {isDevanagari ? verifiedCert.hindiType : verifiedCert.type}
-                </h4>
-                <p className="text-xs text-slate-600">
-                  {isDevanagari ? verifiedCert.type : verifiedCert.hindiType}
-                </p>
               </div>
-              <span className="font-mono text-xs font-extrabold text-ukNavy bg-white px-2.5 py-1 rounded border border-ukBorder">
-                {verifiedCert.id}
-              </span>
-            </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-sm">
-              <div>
-                <span className="text-xs text-slate-600 block">{t.certificateModal.holderName}</span>
-                <strong className="text-ukNavy">{certHi ? certHi.holderName : verifiedCert.holderName}</strong>
+              <div className="flex flex-col sm:flex-row gap-4 justify-between items-start">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-sm flex-1 w-full">
+                  <div>
+                    <span className="text-xs text-slate-600 block">{t.certificateModal.holderName}</span>
+                    <strong className="text-ukNavy">{certHi ? certHi.holderName : verifiedCert.holderName}</strong>
+                  </div>
+                  <div>
+                    <span className="text-xs text-slate-600 block">{t.certificateModal.fatherName}</span>
+                    <strong className="text-ukNavy">{certHi ? certHi.fatherName : verifiedCert.fatherName}</strong>
+                  </div>
+                  <div>
+                    <span className="text-xs text-slate-600 block">{t.certificateModal.districtTehsil}</span>
+                    <strong className="text-ukNavy">
+                      {certHi
+                        ? `${certHi.district} / ${certHi.tehsil}`
+                        : `${verifiedCert.district} / ${verifiedCert.tehsil}`}
+                    </strong>
+                  </div>
+                  <div>
+                    <span className="text-xs text-slate-600 block">{t.certificateModal.issueDate}</span>
+                    <strong className="text-ukNavy">{certHi ? certHi.issueDate : verifiedCert.issueDate}</strong>
+                  </div>
+                  <div className="sm:col-span-2">
+                    <span className="text-xs text-slate-600 block">{t.certificateModal.issuingAuthority}</span>
+                    <strong className="text-ukNavy">
+                      {certHi ? certHi.issuingAuthority : verifiedCert.issuingAuthority}
+                    </strong>
+                  </div>
+                  <div className="sm:col-span-2">
+                    <span className="inline-flex items-center gap-1 text-xs font-extrabold text-ukEmerald bg-emerald-50 border border-ukEmerald px-2.5 py-0.5 rounded-full">
+                      <CheckCircle2 className="w-3.5 h-3.5" aria-hidden="true" />
+                      <span>{certHi ? certHi.status : verifiedCert.status}</span>
+                    </span>
+                  </div>
+                </div>
+
+                {/* Scannable Verification QR */}
+                {verifiedCert && qrDataUrl && (
+                  <div className="shrink-0 flex flex-col items-center gap-1 self-center sm:self-start">
+                    <div className="qr-keep-light bg-white p-1.5 rounded-lg border-2 border-ukNavy/30">
+                      <img
+                        src={qrDataUrl}
+                        alt={`${t.certificateModal.qrVerifyCaption}: ${verifiedCert.id}`}
+                        className="w-24 h-24 block"
+                      />
+                    </div>
+                    <span className="text-[10px] font-bold text-slate-600 text-center max-w-[110px] leading-tight">
+                      {t.certificateModal.qrVerifyCaption}
+                    </span>
+                  </div>
+                )}
               </div>
-              <div>
-                <span className="text-xs text-slate-600 block">{t.certificateModal.fatherName}</span>
-                <strong className="text-ukNavy">{certHi ? certHi.fatherName : verifiedCert.fatherName}</strong>
-              </div>
-              <div>
-                <span className="text-xs text-slate-600 block">{t.certificateModal.districtTehsil}</span>
-                <strong className="text-ukNavy">
-                  {certHi
-                    ? `${certHi.district} / ${certHi.tehsil}`
-                    : `${verifiedCert.district} / ${verifiedCert.tehsil}`}
-                </strong>
-              </div>
-              <div>
-                <span className="text-xs text-slate-600 block">{t.certificateModal.issueDate}</span>
-                <strong className="text-ukNavy">{certHi ? certHi.issueDate : verifiedCert.issueDate}</strong>
-              </div>
-              <div className="sm:col-span-2">
-                <span className="text-xs text-slate-600 block">{t.certificateModal.issuingAuthority}</span>
-                <strong className="text-ukNavy">
-                  {certHi ? certHi.issuingAuthority : verifiedCert.issuingAuthority}
-                </strong>
+
+              {/* Prototype Watermark Footer */}
+              <div className="pt-2.5 border-t border-dashed border-slate-300 text-center">
+                <p className="text-[10px] font-extrabold tracking-widest uppercase text-amber-800">
+                  {t.certificateModal.watermark}
+                </p>
               </div>
             </div>
 
@@ -249,14 +326,22 @@ export default function CertificateModal({ initialTab = 'verify', onClose }) {
               </p>
             )}
 
-            <div className="flex justify-end">
+            <div className="flex flex-wrap justify-end gap-2.5">
               <button
                 type="button"
                 onClick={() => handleDownloadCert(verifiedCert)}
-                className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-ukSaffron hover:bg-ukSaffronDark text-white text-sm font-bold shadow-sm"
+                className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl border-2 border-ukNavy bg-white hover:bg-slate-50 text-ukNavy text-xs sm:text-sm font-bold"
               >
                 <Download className="w-4 h-4" aria-hidden="true" />
                 <span>{t.certificateModal.downloadBtn}</span>
+              </button>
+              <button
+                type="button"
+                onClick={handlePrintPdf}
+                className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-ukSaffron hover:bg-ukSaffronDark text-white text-xs sm:text-sm font-bold shadow-sm"
+              >
+                <Printer className="w-4 h-4" aria-hidden="true" />
+                <span>{t.certificateModal.printBtn}</span>
               </button>
             </div>
           </div>

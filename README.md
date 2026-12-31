@@ -1,35 +1,65 @@
-# SUGAM 1905 (सुगम 1905) — Uttarakhand CM Helpline & Apuni Sarkar Unified Portal
+# SUGAM 1905 (सुगम 1905) — Uttarakhand CM Helpline 1905, Apuni Sarkar & Voice Complaint Portal
 
-A modernized, GIGW-compliant citizen portal redesign of Uttarakhand's official **CM Helpline 1905** (`cmhelpline.uk.gov.in`) integrated with **Apuni Sarkar** (`eservices.uk.gov.in`), built for the **PRAYAS 2026 ITDA Hackathon**.
+A **GIGW 3.0 aligned, WCAG 2.1 AA–oriented citizen portal prototype** unifying Uttarakhand's **CM Helpline 1905** (`cmhelpline.uk.gov.in`) and **Apuni Sarkar** (`eservices.uk.gov.in`) with a zero-typing, picture-and-voice complaint flow for rural and non-literate citizens. Built for the **PRAYAS 2026 ITDA Hackathon**.
+
+> **Prototype & Certification Notice:** This repository is a frontend hackathon prototype (`localStorage` + `IndexedDB`). Formal **STQC Website Quality Certification**, **CERT-In security audit**, and **DPDP Act 2023 legal review** are required before live government deployment.
 
 **Team:** Harshit Raj, Vaishnavi Bahuguna, Ashish Rana  
 **Institution:** Govt. Institute of Technology, Uttarkashi
 
 ## Key Features
-- **GIGW Accessibility Bar:** Skip-to-main-content, live High Contrast mode, dynamic font sizing (`A-` / `A` / `A+`), and Citizen/Officer demo login.
-- **5-Language Live Translation:** Instant switching across English, हिन्दी (Hindi), गढ़वाली (Garhwali), कुमाऊँनी (Kumaoni), and जौनसारी (Jaunsari).
-- **5 Citizen-Intent Pillars (15 Essential Portals):** Live search, pillar filter tabs, direct links to official portals, and upfront document checklists with explicit **No Affidavit Required** notices.
-- **3-Step Grievance Filing & Live Tracker (`localStorage`):** Covers all 13 Uttarakhand districts, generates `UK-1905-2026-XXXX` IDs, and tracks progress across a 4-stage visual timeline (`Registered -> Assigned to Dept -> Field Verification -> Resolved`).
-- **Interactive Citizen Tools:** Certificate Verification & Download (`UK-CERT-2026-7741`), Training Manual & CPGRAMS Guide, WhatsApp 1905 QR Connect, and 1–5 Star Citizen Satisfaction Survey.
+- **GIGW 3.0 Accessibility Bar:** Skip-to-main-content (`tabIndex={-1}`), High Contrast black/yellow mode (preserving QR quiet zones), font scaling (`A-` / `A` / `A+`), `prefers-reduced-motion`, `<html lang>` sync, and reusable WAI-ARIA modal focus trap (`useDialogA11y`).
+- **5-Language Support:** English, हिन्दी (Hindi), गढ़वाली (Garhwali), कुमाऊँनी (Kumaoni), and जौनसारी (Jaunsari) — with **78–83% custom dialect translations** across the standalone `#voice` & `#care` flows and core Garhwali/Kumaoni/Jaunsari overrides in shared UI (flagged for native-speaker review).
+- **Zero-Typing Voice Complaint Mode (`#voice?lang=XX`):**
+  - Bare `#voice` defaults to Hindi (`hi`); shareable links preserve language (`#voice?lang=gar`, etc.) via **scannable QR codes** (`qrcode`) and WhatsApp share sheets.
+  - Tactile 0–9 dial pad, 9 custom department illustrations, **Tap Start/Stop** (default, safe against first-click mic permission cancel) + **Hold to Speak** modes, 60s timer, live waveform, browser TTS read-aloud (`voiceschanged`-safe), compressed site photos (`1024px`, JPEG `0.78`), optional GPS pin, 3-icon urgency picker, explicit unchecked DPDP consent with read-aloud, and shared-phone number clearing on submit.
+- **3-Step Grievance Filing & Privacy-Gated Tracker:**
+  - District → Block/Tehsil cascading dropdown (13 districts, complete 6 Uttarkashi blocks), optional 6-digit PIN code, valid Indian mobile check (`6–9`), real validated image compression & IndexedDB storage (<= 5 MB; PDF metadata validation), `sessionStorage` draft persistence, explicit unchecked DPDP consent, CSPRNG ticket IDs, SLA due dates, escalation levels (`L1–L4`), and localized `statusHistory`.
+  - Tracker shows **only sample demo chips** publicly, masks phone numbers (`+91 ••••• •3210`), and requires **Ticket ID + last 4 digits of mobile** for non-demo tickets. Includes spoken status readout and **Not Satisfied? Re-open & Escalate** flow (also prompted on 1–2★ survey ratings).
+- **Gated Officer Queue & Analytics Dashboard (`#care`):**
+  - Protected by a **frontend demo RBAC gate** (demo Officer passcode: `1905-DEMO`; **production replaces this with MeriPehchaan / JanParichay SSO & server-side RBAC**).
+  - Department & District scoping, Urgency/District filters, SLA overdue badges, pagination, inline delete confirmation, formula-injection-safe **CSV Export** (UTF-8 BOM), and a 2-tab **Nodal Officer / CM Analytics Dashboard** surfacing existing `surveys` CSAT ratings.
+- **15 Essential Portals (`#portals`):** Live search, Arrow-key pillar tabs, upfront document checklists, **No Affidavit Required** notices, and direct official links (RTS points to `https://urtsc.org/`).
+- **Printable QR e-Certificate (`#cert?id=...`):** Sample Apuni Sarkar verification (`UK-CERT-2026-7741`, `UK-CERT-2026-8820`), scannable verification QR code, localized A4 `@media print` / Save-as-PDF layout with prototype watermark, and localized `.txt` summary download.
+- **Live Official WhatsApp 1905 QR:** Scannable vector QR generated via `qrcode` connecting to Uttarakhand's official CM Helpline 1905 WhatsApp line (`+91 73022 54182`) with clear hackathon demo disclaimer and proposed 5-language upgrade notice.
+- **Offline PWA App Shell & Security Hygiene:** Zero-dependency `manifest.webmanifest` + service worker (`public/sw.js`) + offline status banner, strict production CSP (`script-src 'self'`), `ErrorBoundary`, lazy-loaded route chunks, DPDP Privacy Policy with **2-step Clear My Local Data** erasure, zero raw Aadhaar collection, ESLint, and Vitest unit/component tests.
 
-## Quick Start
+## Quick Start & Quality Checks
 ```bash
-npm install
-npm run dev
+npm ci
+npm run dev       # Start local Vite dev server
+npm run lint      # ESLint (0 warnings allowed)
+npm run test:ci   # Vitest + React Testing Library suite
+npm run build     # Production build with strict CSP
+npm run preview   # Preview built ./dist locally
 ```
 
-To build for production:
-```bash
-npm run build
-```
+## 2-Minute Judge Demo Script
+1. **Accessibility & Multilingual:** Toggle **High Contrast**, `A+`, and switch language to **गढ़वाली (Garhwali)**.
+2. **Zero-Literacy Voice Flow (`#voice?lang=gar`):** Enter a mobile (`9876543210`), pick **Water** picture (tap speaker icon to hear it), record a voice clip using **Tap to Speak**, attach a photo + GPS + **Urgent**, check the DPDP consent box, and send.
+3. **Privacy-Gated Tracker:** Switch to **Track Application** — confirm the new ticket is *not* exposed as a public chip, search its ID without last-4 digits to show the **Privacy Verification Gate**, then unlock with the last 4 digits.
+4. **Officer Queue & Analytics (`#care`):** Show the **Officer Sign-In Required** gate, sign in (`1905-DEMO`, choose Nodal or Dept scope), listen to the recorded voice clip, filter/export CSV, and open the **Analytics & Citizen Ratings** tab.
+5. **Certificate & WhatsApp QR:** Open `UK-CERT-2026-7741` → **Print / Save as PDF** (scannable `#cert?id=...` QR); scan the Hero **WhatsApp 1905 QR** on a phone camera (stop at the official menu — do not file fake tickets!).
+
+## Official Branding & Legal Disclaimers
+- The circular header emblem (`src/components/common/UttarakhandEmblem.jsx`) is a **custom Himalayan crest SVG**, *not* the protected State Emblem of India under the **Emblems and Names Act, 1950**.
+- Official Chief Minister imagery (`src/assets/cm-dhami.jpg`), Government Order illustrations (`translations.js`, labeled `Sample / Illustrative`), and `.uk.gov.in` domains require formal **Department / DIPR approval** prior to live production hosting.
+- **Live Demo URL:** `https://<your-github-username>.github.io/sugam-1905/` (configured via `.github/workflows/deploy.yml`).
 
 ## Project Structure
-- `src/data/` — Service list & official links (`services.js`), districts & sample complaints (`complaints.js`), sample certificates (`certificates.js`), and all 5 languages (`translations.js`).
-- `src/context/AppContext.jsx` — Shared state (language, accessibility toggles, login, complaints, surveys, active popup).
-- `src/components/common/` — Official emblem SVG (`UttarakhandEmblem`) and scannable CM Helpline 1905 WhatsApp QR (`WhatsAppQR`, generated via `qrcode`).
-- `src/components/layout/` — `AccessibilityBar`, `Header`, and `Footer`.
-- `src/components/hero/` — `Hero` banner, live search dropdown, quick actions, and CM card.
-- `src/components/services/` — `ServicesSection` pillar tabs and 15 service cards.
-- `src/components/grievance/` — `GrievanceSection`, `RegisterComplaintForm`, and `TrackComplaintPanel`.
-- `src/components/modals/` — `ModalContainer` plus one file per popup modal.
-- `docs/AUDIT.md` — Earlier diagnostic audit report.
+- `src/data/` — `services.js`, `complaints.js`, `certificates.js`, `uttarakhandLocations.js`, `voiceDepartments.js`, `translations.js`, `voiceTranslations.js`.
+- `src/context/AppContext.jsx` — Shared state, hash routing (`#home`, `#portals`, `#voice?lang=XX`, `#care`, `#cert?id=...`), `localStorage`/`sessionStorage`, SLA/history updates, reopen & erase actions.
+- `src/hooks/useDialogA11y.js` — Reusable modal focus trap, `Escape`, focus restore, and scroll lock hook.
+- `src/utils/` — `shareLink.js` (routing, CSPRNG ticket IDs, phone masking, CSV escape), `speech.js` (`voiceschanged`-safe TTS), `voiceStorage.js` (IndexedDB audio/photo + clear), `imageCompress.js`, `demoAudio.js`.
+- `src/components/common/` — `UttarakhandEmblem`, `WhatsAppQR`, `ErrorBoundary`, `OfflineBanner`.
+- `src/components/layout/` — `AccessibilityBar`, `Header`, `Footer`.
+- `src/components/hero/` — `Hero` banner, live search, quick actions, CM card, WhatsApp QR card.
+- `src/components/services/` — `ServicesSection` (15 portals).
+- `src/components/grievance/` — `GrievanceSection`, `RegisterComplaintForm`, `TrackComplaintPanel`.
+- `src/components/voice/` — `VoiceComplaintPage`, `PhoneStep`, `DepartmentStep`, `VoiceRecordStep`, `VoiceMicStage`, `VoiceExtrasPanel`, `VoiceMicFallback`, `VoiceConfirmation`, `VoiceAudioPlayer`, `VoicePhotoViewer`.
+- `src/components/care/` — `VoiceQueuePage`, `AnalyticsDashboard`.
+- `src/components/modals/` — `ModalContainer` + 8 modal views.
+- `src/test/` — Vitest setup, routing/CSV/SLA tests, translation parity test, and DPDP/privacy/RBAC component tests.
+- `public/` — `manifest.webmanifest`, `sw.js`, `icon.svg`.
+- `docs/ARCHITECTURE_AND_PILOT.md` — Production NIC Cloud (MeghRaj) architecture, DPDP/UIDAI compliance, Uttarkashi pilot KPIs, rough 13-district cost estimate, and Stage 2 AI/OCR/BHASHINI roadmap.
+- `docs/AUDIT.md` — Archived historical audit (2026-11-22 initial 20-file version).

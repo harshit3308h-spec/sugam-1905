@@ -1,6 +1,11 @@
-// 3-step complaint registration form for CM Helpline 1905 (saves to localStorage via AppContext).
+// 3-step complaint registration form for CM Helpline 1905:
+// - DPDP consent unchecked by default (`declared: false`)
+// - Valid Indian mobile (6-9), Block/Tehsil cascading, optional 6-digit PIN code
+// - Real image validation (<=5 MB), compression & IndexedDB storage; PDF metadata validation
+// - Session draft persistence (`sessionStorage`) + Reset Draft
+// - CSPRNG ticket ID, SLA due date, escalation level L1, statusHistory, and localized `hi` fields
 
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   CheckCircle2,
   ShieldCheck,
@@ -11,17 +16,36 @@ import {
   Building2,
   AlertCircle,
   Circle,
+  X,
+  RotateCcw,
+  FileText,
 } from 'lucide-react';
-import { useApp } from '../../context/AppContext';
+import { useApp, SESSION_KEY_FORM_DRAFT } from '../../context/AppContext';
 import {
   UTTARAKHAND_DISTRICTS,
   GRIEVANCE_CATEGORIES,
   getDistrictDisplay,
   getDepartmentDisplay,
 } from '../../data/complaints';
+import {
+  getBlocksForDistrict,
+  computeSlaDueAt,
+  isValidPincode,
+} from '../../data/uttarakhandLocations';
+import {
+  createSecureTicketId,
+  isValidIndianMobile,
+} from '../../utils/shareLink';
+import { compressPhotoFile, formatFileSize } from '../../utils/imageCompress';
+import { savePhotoClip } from '../../utils/voiceStorage';
+
+const MAX_FILE_BYTES = 5 * 1024 * 1024;
+const ALLOWED_IMAGE_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp']);
 
 const EMPTY_FORM = {
   district: 'Uttarkashi',
+  block: '',
+  pincode: '',
   categoryId: GRIEVANCE_CATEGORIES[0].id,
   citizenName: '',
   mobile: '',
@@ -30,31 +54,85 @@ const EMPTY_FORM = {
   subject: '',
   description: '',
   attachmentName: '',
-  declared: true,
+  declared: false,
 };
 
-function generateUniqueComplaintId(existingComplaints) {
-  const existingIds = new Set(existingComplaints.map((c) => c.id));
-  let newId = '';
-  do {
-    const randomDigits = Math.floor(1000 + Math.random() * 9000);
-    newId = `UK-1905-2026-${randomDigits}`;
-  } while (existingIds.has(newId));
-  return newId;
+function readSavedDraft() {
+  try {
+    const raw = sessionStorage.getItem(SESSION_KEY_FORM_DRAFT);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    if (parsed && parsed.formData && typeof parsed.step === 'number') {
+      return {
+        step: Math.min(3, Math.max(1, parsed.step)),
+        formData: {
+          ...EMPTY_FORM,
+          ...parsed.formData,
+          // Never restore stale unchecked-less attachment names without the blob
+          attachmentName: '',
+        },
+      };
+    }
+  } catch {
+    // Ignore storage errors
+  }
+  return null;
 }
 
 export default function RegisterComplaintForm() {
   const { t, isDevanagari, complaints, addComplaint, setTrackedId, setGrievanceTab } = useApp();
 
-  const [step, setStep] = useState(1);
-  const [formData, setFormData] = useState(EMPTY_FORM);
+  const [initialDraft] = useState(readSavedDraft);
+  const [step, setStep] = useState(initialDraft?.step || 1);
+  const [formData, setFormData] = useState(initialDraft?.formData || EMPTY_FORM);
   const [formError, setFormError] = useState('');
   const [errorField, setErrorField] = useState(null);
   const [submittedComplaint, setSubmittedComplaint] = useState(null);
+
+  const [photoAttachment, setPhotoAttachment] = useState(null); // { blob, previewUrl, mimeType, sizeBytes, name }
+  const [pdfAttachmentName, setPdfAttachmentName] = useState('');
+  const [fileError, setFileError] = useState('');
+  const [fileBusy, setFileBusy] = useState(false);
+
   const fileInputRef = useRef(null);
+  const previewUrlRef = useRef(null);
 
   const selectedCategory =
     GRIEVANCE_CATEGORIES.find((c) => c.id === formData.categoryId) || GRIEVANCE_CATEGORIES[0];
+  const blockOptions = getBlocksForDistrict(formData.district);
+
+  // Persist draft (excluding binary file data) cleanly inside sessionStorage
+  useEffect(() => {
+    const hasContent =
+      step > 1 ||
+      formData.citizenName ||
+      formData.mobile ||
+      formData.subject ||
+      formData.description ||
+      formData.address ||
+      formData.block ||
+      formData.pincode;
+
+    try {
+      if (hasContent && !submittedComplaint) {
+        sessionStorage.setItem(
+          SESSION_KEY_FORM_DRAFT,
+          JSON.stringify({ step, formData: { ...formData, attachmentName: '' } })
+        );
+      } else if (!hasContent) {
+        sessionStorage.removeItem(SESSION_KEY_FORM_DRAFT);
+      }
+    } catch {
+      // Ignore storage errors
+    }
+  }, [step, formData, submittedComplaint]);
+
+  useEffect(() => () => {
+    if (previewUrlRef.current) {
+      URL.revokeObjectURL(previewUrlRef.current);
+      previewUrlRef.current = null;
+    }
+  }, []);
 
   const clearFieldError = (field) => {
     if (errorField === field || (errorField === 'subjectOrDesc' && (field === 'subject' || field === 'description'))) {
@@ -63,16 +141,105 @@ export default function RegisterComplaintForm() {
     }
   };
 
+  const clearAttachment = () => {
+    if (previewUrlRef.current) {
+      URL.revokeObjectURL(previewUrlRef.current);
+      previewUrlRef.current = null;
+    }
+    setPhotoAttachment(null);
+    setPdfAttachmentName('');
+    setFileError('');
+    setFormData((prev) => ({ ...prev, attachmentName: '' }));
+    if (fileInputRef.current) fileInputRef.current.value = '';
+  };
+
+  const handleResetDraft = () => {
+    clearAttachment();
+    setStep(1);
+    setFormData(EMPTY_FORM);
+    setFormError('');
+    setErrorField(null);
+    setSubmittedComplaint(null);
+    try {
+      sessionStorage.removeItem(SESSION_KEY_FORM_DRAFT);
+    } catch {
+      // Ignore storage errors
+    }
+  };
+
+  const handleFileChange = async (e) => {
+    const file = e.target.files?.[0];
+    setFileError('');
+    if (!file) {
+      clearAttachment();
+      return;
+    }
+
+    const isPdf = file.type === 'application/pdf' || file.name.toLowerCase().endsWith('.pdf');
+    const isAllowedImage = ALLOWED_IMAGE_TYPES.has(file.type);
+
+    if (!isPdf && !isAllowedImage) {
+      setFileError(t.grievanceExtra.errorFileType);
+      e.target.value = '';
+      return;
+    }
+    if (file.size > MAX_FILE_BYTES) {
+      setFileError(t.grievanceExtra.errorFileSize);
+      e.target.value = '';
+      return;
+    }
+
+    if (isPdf) {
+      if (previewUrlRef.current) {
+        URL.revokeObjectURL(previewUrlRef.current);
+        previewUrlRef.current = null;
+      }
+      setPhotoAttachment(null);
+      setPdfAttachmentName(file.name);
+      setFormData((prev) => ({ ...prev, attachmentName: file.name }));
+      return;
+    }
+
+    setFileBusy(true);
+    try {
+      const res = await compressPhotoFile(file);
+      if (!res.ok) {
+        setFileError(t.grievanceExtra.errorFileType);
+        e.target.value = '';
+        return;
+      }
+      if (previewUrlRef.current) URL.revokeObjectURL(previewUrlRef.current);
+      const previewUrl = URL.createObjectURL(res.blob);
+      previewUrlRef.current = previewUrl;
+      setPdfAttachmentName('');
+      setPhotoAttachment({
+        blob: res.blob,
+        previewUrl,
+        mimeType: res.mimeType,
+        sizeBytes: res.sizeBytes,
+        name: file.name,
+      });
+      setFormData((prev) => ({ ...prev, attachmentName: file.name }));
+    } finally {
+      setFileBusy(false);
+    }
+  };
+
   const handleNextStep = () => {
     setFormError('');
     setErrorField(null);
+    if (step === 1 && !isValidPincode(formData.pincode)) {
+      setFormError(t.grievanceExtra.errorPincode);
+      setErrorField('pincode');
+      return;
+    }
     if (step === 2) {
       if (!formData.citizenName.trim()) {
         setFormError(t.grievanceExtra.errorName);
         setErrorField('citizenName');
         return;
       }
-      if (!/^\d{10}$/.test(formData.mobile.trim())) {
+      if (!isValidIndianMobile(formData.mobile.trim())) {
         setFormError(t.grievanceExtra.errorMobile);
         setErrorField('mobile');
         return;
@@ -87,13 +254,19 @@ export default function RegisterComplaintForm() {
     setStep((prev) => Math.min(3, prev + 1));
   };
 
-  const handleSubmitComplaint = (e) => {
+  const handleSubmitComplaint = async (e) => {
     e.preventDefault();
     setFormError('');
     setErrorField(null);
     if (!formData.subject.trim() || !formData.description.trim()) {
       setFormError(t.grievanceExtra.errorSubjectDesc);
-      setErrorField(!formData.subject.trim() && !formData.description.trim() ? 'subjectOrDesc' : (!formData.subject.trim() ? 'subject' : 'description'));
+      setErrorField(
+        !formData.subject.trim() && !formData.description.trim()
+          ? 'subjectOrDesc'
+          : !formData.subject.trim()
+            ? 'subject'
+            : 'description'
+      );
       return;
     }
     if (!formData.declared) {
@@ -102,16 +275,44 @@ export default function RegisterComplaintForm() {
       return;
     }
 
-    const newId = generateUniqueComplaintId(complaints);
-    const today = new Date().toLocaleDateString('en-IN', {
+    const newId = createSecureTicketId('', complaints);
+    const now = new Date();
+    const todayEn = now.toLocaleDateString('en-IN', {
+      day: '2-digit',
+      month: 'short',
+      year: 'numeric',
+    });
+    const todayHi = now.toLocaleDateString('hi-IN', {
       day: '2-digit',
       month: 'short',
       year: 'numeric',
     });
 
+    let photoId = null;
+    let photoSizeBytes = 0;
+    if (photoAttachment?.blob) {
+      const candidateId = `form-photo-${newId}-${Date.now()}`;
+      const saved = await savePhotoClip(candidateId, photoAttachment.blob, {
+        mimeType: photoAttachment.mimeType,
+        createdAt: now.toISOString(),
+      });
+      if (saved.ok) {
+        photoId = candidateId;
+        photoSizeBytes = photoAttachment.sizeBytes;
+      }
+    }
+
+    const noteEn = `Grievance registered on SUGAM 1905 and queued for automatic routing to ${selectedCategory.department} (${formData.district}).`;
+    const noteHi = `शिकायत सुगम 1905 पर दर्ज कर ${selectedCategory.hindiDepartment} (${getDistrictDisplay(formData.district, true)}) को स्वचालित रूटिंग हेतु भेजा गया।`;
+    const slaDueAt = computeSlaDueAt(selectedCategory.id, now);
+
     const newRecord = {
       id: newId,
+      source: 'web',
       district: formData.district,
+      block: formData.block || '',
+      pincode: formData.pincode.trim(),
+      categoryId: selectedCategory.id,
       category: selectedCategory.label,
       department: selectedCategory.department,
       citizenName: formData.citizenName.trim(),
@@ -120,27 +321,72 @@ export default function RegisterComplaintForm() {
       address: formData.address.trim(),
       subject: formData.subject.trim(),
       description: formData.description.trim(),
-      filedDate: today,
+      filedDate: todayEn,
+      filedAt: now.toISOString(),
+      slaDueAt,
+      escalationLevel: 'L1',
       stage: 1,
-      officerNote: `Grievance registered on SUGAM 1905 and queued for automatic routing to ${selectedCategory.department} (${formData.district}).`,
+      officerNote: noteEn,
       attachmentName: formData.attachmentName || null,
+      photoId,
+      photoSizeBytes,
+      statusHistory: [
+        {
+          stage: 1,
+          status: 'Registered',
+          note: noteEn,
+          noteHi,
+          timestamp: now.toISOString(),
+          actor: 'Citizen Portal',
+        },
+      ],
+      hi: {
+        subject: formData.subject.trim(),
+        description: formData.description.trim(),
+        filedDate: todayHi,
+        officerNote: noteHi,
+      },
     };
 
     addComplaint(newRecord);
     setSubmittedComplaint(newRecord);
+    clearAttachment();
     setStep(1);
     setFormData(EMPTY_FORM);
-    if (fileInputRef.current) fileInputRef.current.value = '';
+    try {
+      sessionStorage.removeItem(SESSION_KEY_FORM_DRAFT);
+    } catch {
+      // Ignore storage errors
+    }
   };
+
+  const hasDraft = Boolean(
+    step > 1 || formData.citizenName || formData.mobile || formData.subject || formData.description
+  );
 
   return (
     <div className="bg-slate-50 rounded-2xl border border-slate-200 p-5 sm:p-8 shadow-sm">
       {/* Mandatory No-Affidavit Trust Banner */}
-      <div className="mb-6 p-4 rounded-xl bg-emerald-50 border-l-4 border-ukEmerald flex items-start gap-3">
-        <ShieldCheck className="w-6 h-6 text-ukEmerald shrink-0 mt-0.5" aria-hidden="true" />
-        <p className="text-sm font-bold text-emerald-950">
-          {t.grievance.noAffidavitBanner}
-        </p>
+      <div className="mb-6 p-4 rounded-xl bg-emerald-50 border-l-4 border-ukEmerald flex items-start justify-between gap-3 flex-wrap">
+        <div className="flex items-start gap-3 flex-1 min-w-[220px]">
+          <ShieldCheck className="w-6 h-6 text-ukEmerald shrink-0 mt-0.5" aria-hidden="true" />
+          <p className="text-sm font-bold text-emerald-950">
+            {t.grievance.noAffidavitBanner}
+          </p>
+        </div>
+        {hasDraft && (
+          <div className="flex items-center gap-2 text-xs">
+            <span className="text-emerald-900 font-semibold">{t.grievanceExtra.draftSavedNote}</span>
+            <button
+              type="button"
+              onClick={handleResetDraft}
+              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white border border-ukBorder text-ukNavy hover:bg-slate-100 font-bold"
+            >
+              <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
+              <span>{t.grievanceExtra.resetDraftBtn}</span>
+            </button>
+          </div>
+        )}
       </div>
 
       {/* Success Confirmation Banner */}
@@ -242,7 +488,7 @@ export default function RegisterComplaintForm() {
       )}
 
       <form onSubmit={handleSubmitComplaint} className="space-y-5">
-        {/* Step 1: District & Category */}
+        {/* Step 1: District, Block/Tehsil, PIN & Category */}
         {step === 1 && (
           <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
             <div>
@@ -253,12 +499,31 @@ export default function RegisterComplaintForm() {
                 id="district-select"
                 aria-required="true"
                 value={formData.district}
-                onChange={(e) => setFormData({ ...formData, district: e.target.value })}
+                onChange={(e) => setFormData({ ...formData, district: e.target.value, block: '' })}
                 className="w-full rounded-xl border border-ukBorder bg-white px-3.5 py-2.5 text-sm font-medium text-slate-900 focus:border-ukSaffron"
               >
                 {UTTARAKHAND_DISTRICTS.map((dist) => (
                   <option key={dist} value={dist}>
                     {getDistrictDisplay(dist, isDevanagari)}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div>
+              <label htmlFor="block-select" className="block text-sm font-bold text-ukNavy mb-1.5">
+                {t.grievanceExtra.blockLabel}
+              </label>
+              <select
+                id="block-select"
+                value={formData.block}
+                onChange={(e) => setFormData({ ...formData, block: e.target.value })}
+                className="w-full rounded-xl border border-ukBorder bg-white px-3.5 py-2.5 text-sm font-medium text-slate-900 focus:border-ukSaffron"
+              >
+                <option value="">{t.grievanceExtra.blockPlaceholder}</option>
+                {blockOptions.map((blk) => (
+                  <option key={blk.id} value={blk.id}>
+                    {isDevanagari ? blk.hi : blk.en}
                   </option>
                 ))}
               </select>
@@ -281,6 +546,32 @@ export default function RegisterComplaintForm() {
                   </option>
                 ))}
               </select>
+            </div>
+
+            <div>
+              <label htmlFor="pincode-input" className="block text-sm font-bold text-ukNavy mb-1.5">
+                {t.grievanceExtra.pincodeLabel}
+              </label>
+              <input
+                id="pincode-input"
+                type="text"
+                inputMode="numeric"
+                maxLength={6}
+                aria-invalid={errorField === 'pincode' || undefined}
+                aria-describedby={errorField === 'pincode' ? 'complaint-form-error' : undefined}
+                value={formData.pincode}
+                onChange={(e) => {
+                  setFormData({
+                    ...formData,
+                    pincode: e.target.value.replace(/\D/g, '').slice(0, 6),
+                  });
+                  clearFieldError('pincode');
+                }}
+                placeholder={t.grievanceExtra.pincodePlaceholder}
+                className={`w-full rounded-xl bg-white px-3.5 py-2.5 text-sm font-mono text-slate-900 placeholder:text-slate-600 focus:border-ukSaffron ${
+                  errorField === 'pincode' ? 'border-2 border-rose-700' : 'border border-ukBorder'
+                }`}
+              />
             </div>
 
             <div className="md:col-span-2 bg-white p-4 rounded-xl border border-slate-200 flex items-center gap-3">
@@ -398,7 +689,7 @@ export default function RegisterComplaintForm() {
           </div>
         )}
 
-        {/* Step 3: Description & Optional Upload */}
+        {/* Step 3: Description, Validated Attachment & Explicit Consent */}
         {step === 3 && (
           <div className="space-y-4">
             <div>
@@ -455,8 +746,8 @@ export default function RegisterComplaintForm() {
               />
             </div>
 
-            <div>
-              <label htmlFor="complaint-file" className="block text-sm font-bold text-ukNavy mb-1.5">
+            <div className="space-y-2">
+              <label htmlFor="complaint-file" className="block text-sm font-bold text-ukNavy">
                 {t.grievance.uploadLabel}
               </label>
               <div className="flex items-center gap-3 bg-white border border-dashed border-ukBorder rounded-xl p-3">
@@ -465,21 +756,67 @@ export default function RegisterComplaintForm() {
                   ref={fileInputRef}
                   id="complaint-file"
                   type="file"
-                  onChange={(e) =>
-                    setFormData({
-                      ...formData,
-                      attachmentName: e.target.files?.[0]?.name || '',
-                    })
-                  }
+                  accept="image/jpeg,image/png,image/webp,application/pdf"
+                  disabled={fileBusy}
+                  onChange={handleFileChange}
                   className="text-xs sm:text-sm text-slate-600 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border file:border-ukSaffron file:text-xs file:font-bold file:bg-orange-50 file:text-ukSaffron hover:file:bg-orange-100"
                 />
               </div>
+
+              {fileError && (
+                <p role="alert" className="text-xs font-bold text-rose-800">
+                  {fileError}
+                </p>
+              )}
+
+              {photoAttachment && (
+                <div className="flex items-center gap-3 bg-white rounded-xl border border-ukEmerald p-2.5 max-w-md">
+                  <img
+                    src={photoAttachment.previewUrl}
+                    alt={photoAttachment.name}
+                    className="w-14 h-14 rounded-lg object-cover border border-slate-200 shrink-0"
+                  />
+                  <div className="flex-1 min-w-0 text-xs">
+                    <p className="font-bold text-ukNavy truncate">{photoAttachment.name}</p>
+                    <p className="font-mono text-slate-600">{formatFileSize(photoAttachment.sizeBytes)}</p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={clearAttachment}
+                    aria-label={t.grievanceExtra.removeFileBtn}
+                    className="w-8 h-8 rounded-full bg-rose-100 hover:bg-rose-200 border border-rose-700 text-rose-950 flex items-center justify-center shrink-0"
+                  >
+                    <X className="w-4 h-4" aria-hidden="true" />
+                  </button>
+                </div>
+              )}
+
+              {pdfAttachmentName && (
+                <div className="flex items-center justify-between gap-3 bg-amber-50 rounded-xl border border-amber-400 p-2.5 text-xs text-amber-950">
+                  <div className="flex items-start gap-2 min-w-0">
+                    <FileText className="w-4 h-4 shrink-0 mt-0.5 text-amber-700" aria-hidden="true" />
+                    <div className="min-w-0">
+                      <p className="font-mono font-bold truncate">{pdfAttachmentName}</p>
+                      <p className="text-[11px]">{t.grievanceExtra.pdfMetaNote}</p>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={clearAttachment}
+                    aria-label={t.grievanceExtra.removeFileBtn}
+                    className="w-7 h-7 rounded-full bg-white border border-amber-700 text-amber-950 flex items-center justify-center shrink-0"
+                  >
+                    <X className="w-3.5 h-3.5" aria-hidden="true" />
+                  </button>
+                </div>
+              )}
             </div>
 
             <label className="flex items-start gap-2.5 text-sm text-slate-700 cursor-pointer pt-1">
               <input
                 type="checkbox"
                 checked={formData.declared}
+                aria-required="true"
                 aria-invalid={errorField === 'declared' || undefined}
                 aria-describedby={errorField === 'declared' ? 'complaint-form-error' : undefined}
                 onChange={(e) => {
@@ -488,7 +825,7 @@ export default function RegisterComplaintForm() {
                 }}
                 className="mt-1 h-4 w-4 rounded border-ukBorder accent-ukSaffron"
               />
-              <span className="font-medium">{t.grievance.declaration}</span>
+              <span className="font-medium">{t.grievance.declaration} *</span>
             </label>
           </div>
         )}
@@ -524,7 +861,8 @@ export default function RegisterComplaintForm() {
           ) : (
             <button
               type="submit"
-              className="inline-flex items-center gap-2 px-6 py-2.5 rounded-xl bg-ukSaffron hover:bg-ukSaffronDark text-white text-sm font-bold shadow-md"
+              disabled={fileBusy}
+              className="inline-flex items-center gap-2 px-6 py-2.5 rounded-xl bg-ukSaffron hover:bg-ukSaffronDark text-white text-sm font-bold shadow-md disabled:opacity-60"
             >
               <ClipboardCheck className="w-4 h-4" aria-hidden="true" />
               <span>{t.grievance.submitBtn}</span>

@@ -1,11 +1,55 @@
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 
+// Inject strict script-src CSP in production builds only so Vite dev server HMR keeps working.
+function productionCspPlugin() {
+  return {
+    name: 'sugam-production-csp',
+    apply: 'build',
+    transformIndexHtml(html) {
+      const csp = [
+        "default-src 'self'",
+        "script-src 'self'",
+        "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
+        "font-src 'self' data: https://fonts.gstatic.com",
+        "img-src 'self' data: blob:",
+        "media-src 'self' data: blob:",
+        "connect-src 'self'",
+        "worker-src 'self' blob:",
+        "manifest-src 'self'",
+        "object-src 'none'",
+        "base-uri 'self'",
+        "form-action 'self'",
+      ].join('; ');
+      return html.replace(
+        '<meta name="referrer"',
+        `<meta http-equiv="Content-Security-Policy" content="${csp}" />\n    <meta name="referrer"`
+      );
+    },
+  };
+}
+
 export default defineConfig({
-  base: '/sugam-1905/',
-  plugins: [react()],
+  base: process.env.VITE_BASE_PATH || '/sugam-1905/',
+  plugins: [react(), productionCspPlugin()],
   server: {
     port: 5173,
-    open: true,
+    open: !process.env.CI,
+  },
+  build: {
+    rollupOptions: {
+      output: {
+        manualChunks: {
+          'vendor-react': ['react', 'react-dom'],
+          'vendor-qrcode': ['qrcode'],
+          'i18n-data': ['./src/data/translations.js', './src/data/voiceTranslations.js'],
+        },
+      },
+    },
+  },
+  test: {
+    environment: 'happy-dom',
+    setupFiles: './src/test/setup.js',
+    globals: true,
   },
 });

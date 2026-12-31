@@ -20,22 +20,13 @@ import { GRIEVANCE_CATEGORIES } from '../../data/complaints';
 import { VOICE_TRANSLATIONS } from '../../data/voiceTranslations';
 import { saveAudioClip, savePhotoClip } from '../../utils/voiceStorage';
 import { speakText, stopSpeech, isSpeechSupported } from '../../utils/speech';
-import { formatPhoneDisplay } from '../../utils/shareLink';
+import { createSecureTicketId, maskPhone } from '../../utils/shareLink';
+import { computeSlaDueAt } from '../../data/uttarakhandLocations';
 import UttarakhandEmblem from '../common/UttarakhandEmblem';
 import PhoneStep from './PhoneStep';
 import DepartmentStep from './DepartmentStep';
 import VoiceRecordStep from './VoiceRecordStep';
 import VoiceConfirmation from './VoiceConfirmation';
-
-function generateUniqueVoiceId(existingComplaints) {
-  const existingIds = new Set(existingComplaints.map((c) => c.id));
-  let id = '';
-  do {
-    const digits = Math.floor(1000 + Math.random() * 9000);
-    id = `UK-1905-2026-V${digits}`;
-  } while (existingIds.has(id));
-  return id;
-}
 
 export default function VoiceComplaintPage() {
   const {
@@ -59,15 +50,23 @@ export default function VoiceComplaintPage() {
   const [autoSpeak, setAutoSpeak] = useState(false);
   const [submittedRecord, setSubmittedRecord] = useState(null);
   const [storageFallback, setStorageFallback] = useState(false);
+  const [voiceHint, setVoiceHint] = useState('');
 
   const handleSpeak = useCallback(
     (text, { force = false } = {}) => {
       if (!text || !speechAvailable) return;
       if (force || autoSpeak) {
-        speakText(text, lang);
+        const res = speakText(text, lang);
+        if (res?.reason === 'missing_voice') {
+          setVoiceHint(vt.record.missingVoiceHint);
+        } else if (res?.reason === 'dialect_via_hindi') {
+          setVoiceHint(vt.record.dialectVoiceHint);
+        } else {
+          setVoiceHint('');
+        }
       }
     },
-    [autoSpeak, lang, speechAvailable]
+    [autoSpeak, lang, speechAvailable, vt.record.dialectVoiceHint, vt.record.missingVoiceHint]
   );
 
   // Ensure standalone voice page always starts cleanly scrolled to top, and stop speech on unmount
@@ -96,7 +95,7 @@ export default function VoiceComplaintPage() {
     location = null,
     urgency = 'one',
   }) => {
-    const newId = generateUniqueVoiceId(complaints);
+    const newId = createSecureTicketId('V', complaints);
     const audioId = `voice-audio-${newId}-${Date.now()}`;
     const cat =
       GRIEVANCE_CATEGORIES.find((c) => c.id === deptId) ||
@@ -143,6 +142,10 @@ export default function VoiceComplaintPage() {
     const deptShortHi = VOICE_TRANSLATIONS.hi.dept.labels[deptId] || 'अन्य मदद';
     const langMeta = LANGUAGES.find((l) => l.code === lang);
 
+    const masked = maskPhone(phone);
+    const noteEn = `Voice complaint queued for morning callback (9:00 AM – 12:00 PM). Registered contact: ${masked}.`;
+    const noteHi = `सुबह कॉलबैक (9:00 – 12:00) सूची में जोड़ा गया। पंजीकृत संपर्क: ${masked}।`;
+
     const record = {
       id: newId,
       source: 'voice',
@@ -157,7 +160,7 @@ export default function VoiceComplaintPage() {
       voiceLang: lang,
       categoryId: cat.id,
       callbackStatus: 'pending_morning_call',
-      district: location ? `${location.lat.toFixed(4)}, ${location.lng.toFixed(4)}` : 'Confirm on Call',
+      district: 'Confirm on Call',
       category: cat.label,
       department: cat.department,
       citizenName: `Voice Caller (${langMeta?.label || lang})`,
@@ -166,17 +169,29 @@ export default function VoiceComplaintPage() {
         ? `GPS Pin: ${location.lat.toFixed(5)}, ${location.lng.toFixed(5)}`
         : 'To be confirmed during morning callback',
       subject: `Voice Complaint — ${deptShortEn} (${durationSec}s)`,
-      description: `Voice complaint recorded in ${langMeta?.label || lang} (${durationSec}s). Scheduled for morning callback on ${formatPhoneDisplay(phone)} between 9:00 AM and 12:00 PM.`,
+      description: `Voice complaint recorded in ${langMeta?.label || lang} (${durationSec}s). Scheduled for morning callback between 9:00 AM and 12:00 PM.`,
       filedDate: filedDateEn,
       filedAt: now.toISOString(),
+      slaDueAt: computeSlaDueAt(cat.id, now),
+      escalationLevel: 'L1',
       stage: 1,
-      officerNote: `Voice complaint queued for morning callback (9:00 AM – 12:00 PM) at ${formatPhoneDisplay(phone)}.`,
+      officerNote: noteEn,
       attachmentName: photoId ? `${newId}.jpg` : (usedFallback ? null : `${newId}.audio`),
+      statusHistory: [
+        {
+          stage: 1,
+          status: 'Registered',
+          note: noteEn,
+          noteHi,
+          timestamp: now.toISOString(),
+          actor: 'Voice Portal',
+        },
+      ],
       hi: {
         subject: `वॉइस शिकायत — ${deptShortHi} (${durationSec} सेकंड)`,
-        description: `${langMeta?.native || lang} में रिकॉर्ड की गई वॉइस शिकायत (${durationSec} सेकंड)। सुबह 9:00 से 12:00 बजे के बीच ${formatPhoneDisplay(phone)} पर कॉलबैक निर्धारित।`,
+        description: `${langMeta?.native || lang} में रिकॉर्ड की गई वॉइस शिकायत (${durationSec} सेकंड)। सुबह 9:00 से 12:00 बजे के बीच कॉलबैक निर्धारित।`,
         filedDate: filedDateHi,
-        officerNote: `सुबह कॉलबैक (9:00 – 12:00) सूची में जोड़ा गया — संपर्क: ${formatPhoneDisplay(phone)}।`,
+        officerNote: noteHi,
       },
     };
 
@@ -223,6 +238,12 @@ export default function VoiceComplaintPage() {
     <div className="min-h-screen flex flex-col">
       {/* Compact, Distraction-Free Top Bar */}
       <header className="bg-ukNavy text-white border-b-4 border-ukSaffronLight sticky top-0 z-30 shadow-md">
+        <a
+          href="#main-content"
+          className="sr-only focus:not-sr-only focus:absolute focus:top-2 focus:left-2 focus:z-50 focus:bg-yellow-400 focus:text-black focus:px-3 focus:py-2 focus:rounded-lg focus:font-extrabold"
+        >
+          {vt.care.skipToMain}
+        </a>
         <div className="max-w-3xl mx-auto px-3 sm:px-5 py-2.5 flex items-center justify-between gap-2">
           {/* Brand + Home link */}
           <button
@@ -334,7 +355,15 @@ export default function VoiceComplaintPage() {
       </header>
 
       {/* Main Content */}
-      <main id="main-content" className="flex-1 max-w-3xl w-full mx-auto px-3 sm:px-5 py-3.5 sm:py-4 space-y-3.5">
+      <main id="main-content" tabIndex={-1} className="flex-1 max-w-3xl w-full mx-auto px-3 sm:px-5 py-3.5 sm:py-4 space-y-3.5 focus:outline-none">
+        {voiceHint && (
+          <p
+            role="status"
+            className="rounded-xl bg-sky-50 border border-sky-300 px-3 py-2 text-[11px] font-semibold text-sky-950"
+          >
+            {voiceHint}
+          </p>
+        )}
         {/* Visual 3-Step Indicator (hidden on final confirmation) */}
         {step < 4 && (
           <ol className="grid grid-cols-3 gap-2 sm:gap-3" aria-label={vt.stepsAria}>
@@ -415,6 +444,7 @@ export default function VoiceComplaintPage() {
               window.scrollTo({ top: 0, behavior: 'smooth' });
             }}
             onSubmitVoice={handleSubmitVoice}
+            onOpenPrivacy={() => setActiveModal({ type: 'info', page: 'privacy' })}
             onSpeak={handleSpeak}
             vt={vt}
           />

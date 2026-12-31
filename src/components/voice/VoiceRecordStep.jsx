@@ -1,31 +1,25 @@
-// Step 3 of Voice Complaint Page: WhatsApp-style Hold-to-Record (max 60s) with live audio bars,
-// accessible Space/Enter keyboard fallback, Play/Re-record/Send review screen, and Call 1905 mic-denied fallback.
+// Step 3 orchestrator for Voice Complaint Page:
+// Coordinates MediaRecorder lifecycle, Tap-Start/Stop (default, safe against first-click permission cancel)
+// and Hold-to-Speak modes, Review playback, optional extras, explicit DPDP consent with read-aloud, and fallbacks.
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
-  Mic,
-  MicOff,
-  PhoneCall,
   RotateCcw,
   Send,
   Volume2,
   ArrowLeft,
   AlertCircle,
   Loader2,
-  Camera,
-  ImagePlus,
-  MapPin,
-  X,
-  Home,
-  Users,
-  AlertTriangle,
-  CheckCircle2,
+  ShieldCheck,
 } from 'lucide-react';
 import { getVoiceDepartmentById, isPhotoRecommendedForDept } from '../../data/voiceDepartments';
 import { formatDuration, formatPhoneDisplay } from '../../utils/shareLink';
-import { compressPhotoFile, formatFileSize } from '../../utils/imageCompress';
+import { compressPhotoFile } from '../../utils/imageCompress';
 import { stopSpeech } from '../../utils/speech';
 import VoiceAudioPlayer from './VoiceAudioPlayer';
+import VoiceMicStage from './VoiceMicStage';
+import VoiceExtrasPanel from './VoiceExtrasPanel';
+import VoiceMicFallback from './VoiceMicFallback';
 
 const MAX_DURATION_SEC = 60;
 const MIN_DURATION_MS = 800;
@@ -50,6 +44,7 @@ export default function VoiceRecordStep({
   onChangePhoneStep,
   onChangeDeptStep,
   onSubmitVoice,
+  onOpenPrivacy,
   onSpeak,
   vt,
 }) {
@@ -70,6 +65,8 @@ export default function VoiceRecordStep({
     return 'idle';
   });
 
+  // Default to Tap Start/Stop so browser mic permission dialog never cancels the first recording.
+  const [recordMode, setRecordMode] = useState('tap');
   const [elapsedSec, setElapsedSec] = useState(0);
   const [levels, setLevels] = useState([0.15, 0.2, 0.25, 0.2, 0.15, 0.25, 0.15]);
   const [recordedBlob, setRecordedBlob] = useState(null);
@@ -78,14 +75,18 @@ export default function VoiceRecordStep({
   const [notice, setNotice] = useState('');
   const [isSending, setIsSending] = useState(false);
 
-  // Optional edge-over-phone-call attachments on the Review screen
-  const [photoData, setPhotoData] = useState(null); // { blob, previewUrl, mimeType, sizeBytes }
+  // Explicit DPDP consent (unchecked by default)
+  const [consentChecked, setConsentChecked] = useState(false);
+  const [consentError, setConsentError] = useState('');
+
+  // Optional extras
+  const [photoData, setPhotoData] = useState(null);
   const [photoBusy, setPhotoBusy] = useState(false);
   const [photoError, setPhotoError] = useState('');
-  const [locationData, setLocationData] = useState(null); // { lat, lng, accuracyM, capturedAt }
+  const [locationData, setLocationData] = useState(null);
   const [locating, setLocating] = useState(false);
   const [locationError, setLocationError] = useState('');
-  const [urgency, setUrgency] = useState('one'); // 'one' | 'many' | 'urgent'
+  const [urgency, setUrgency] = useState('one');
 
   const cameraInputRef = useRef(null);
   const galleryInputRef = useRef(null);
@@ -172,13 +173,13 @@ export default function VoiceRecordStep({
       };
       rafRef.current = requestAnimationFrame(tick);
     } catch {
-      // Waveform visualization is optional; recording still works without it
+      // Waveform visualization is optional
     }
   }, []);
 
-  const startRecording = useCallback(async () => {
+  const startRecording = useCallback(async ({ requireHold = false } = {}) => {
     if (phase === 'recording' || phase === 'review' || isSending) return;
-    stopSpeech(); // Never let TTS bleed into the citizen's microphone
+    stopSpeech();
     setNotice('');
     cancelledTooShortRef.current = false;
     maxReachedRef.current = false;
@@ -186,8 +187,7 @@ export default function VoiceRecordStep({
 
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-      // If user released button while the permission dialog was open
-      if (!isHoldingRef.current) {
+      if (requireHold && !isHoldingRef.current) {
         stream.getTracks().forEach((track) => track.stop());
         return;
       }
@@ -203,13 +203,14 @@ export default function VoiceRecordStep({
       const effectiveMime = recorder.mimeType || mimeType || 'audio/webm';
 
       recorder.ondataavailable = (e) => {
-        if (e.data && e.data.size > 0) {
-          chunksRef.current.push(e.data);
-        }
+        if (e.data && e.data.size > 0) chunksRef.current.push(e.data);
       };
 
       recorder.onstop = () => {
-        const totalSec = Math.max(1, Math.min(MAX_DURATION_SEC, Math.round((Date.now() - startTimeRef.current) / 1000)));
+        const totalSec = Math.max(
+          1,
+          Math.min(MAX_DURATION_SEC, Math.round((Date.now() - startTimeRef.current) / 1000))
+        );
         cleanupMedia();
         mediaRecorderRef.current = null;
 
@@ -226,9 +227,7 @@ export default function VoiceRecordStep({
         setRecordedMime(effectiveMime);
         setRecordedDurationSec(totalSec);
         setElapsedSec(totalSec);
-        if (maxReachedRef.current) {
-          setNotice(vt.record.maxReachedMsg);
-        }
+        if (maxReachedRef.current) setNotice(vt.record.maxReachedMsg);
         setPhase('review');
         onSpeak(vt.record.reviewSpeak);
       };
@@ -264,25 +263,24 @@ export default function VoiceRecordStep({
     } catch {
       // Ignore capture errors on unsupported devices
     }
-    startRecording();
+    startRecording({ requireHold: true });
   };
 
   const handlePointerUp = () => {
-    if (phase === 'recording' || isHoldingRef.current) {
-      stopRecording();
-    }
+    if (phase === 'recording' || isHoldingRef.current) stopRecording();
   };
 
-  // Accessible keyboard toggle (Space / Enter) for users who cannot press-and-hold with a pointer
+  const handleTapToggle = () => {
+    if (phase === 'recording') stopRecording();
+    else if (phase === 'idle') startRecording({ requireHold: false });
+  };
+
   const handleKeyDown = (e) => {
     if (e.key === ' ' || e.key === 'Enter') {
       e.preventDefault();
       if (e.repeat) return;
-      if (phase === 'recording') {
-        stopRecording();
-      } else if (phase === 'idle') {
-        startRecording();
-      }
+      if (phase === 'recording') stopRecording();
+      else if (phase === 'idle') startRecording({ requireHold: false });
     }
   };
 
@@ -291,6 +289,7 @@ export default function VoiceRecordStep({
     setRecordedDurationSec(0);
     setElapsedSec(0);
     setNotice('');
+    setConsentError('');
     setPhase('idle');
   };
 
@@ -316,9 +315,7 @@ export default function VoiceRecordStep({
         setPhotoError(vt.record.photoError);
         return;
       }
-      if (photoPreviewRef.current) {
-        URL.revokeObjectURL(photoPreviewRef.current);
-      }
+      if (photoPreviewRef.current) URL.revokeObjectURL(photoPreviewRef.current);
       const previewUrl = URL.createObjectURL(result.blob);
       photoPreviewRef.current = previewUrl;
       setPhotoData({
@@ -368,6 +365,12 @@ export default function VoiceRecordStep({
 
   const handleSend = async () => {
     if (!recordedBlob || isSending) return;
+    if (!consentChecked) {
+      setConsentError(vt.record.consentRequiredError);
+      onSpeak(vt.record.consentRequiredError, { force: true });
+      return;
+    }
+    setConsentError('');
     setIsSending(true);
     try {
       await onSubmitVoice({
@@ -388,11 +391,6 @@ export default function VoiceRecordStep({
       setIsSending(false);
     }
   };
-
-  // Circular countdown ring geometry
-  const radius = 84;
-  const circumference = 2 * Math.PI * radius;
-  const dashOffset = circumference * (1 - Math.min(1, elapsedSec / MAX_DURATION_SEC));
 
   return (
     <div className="space-y-5">
@@ -437,7 +435,7 @@ export default function VoiceRecordStep({
         </button>
       </div>
 
-      {/* Heading + Speaker button */}
+      {/* Heading + Speaker Button */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-white rounded-2xl border-2 border-slate-200 p-4 shadow-sm">
         <div>
           <h1 className="text-xl sm:text-2xl font-extrabold text-ukNavy leading-snug">
@@ -469,95 +467,22 @@ export default function VoiceRecordStep({
         </div>
       )}
 
-      {/* Main Recording / Review / Fallback Stage */}
       {(phase === 'idle' || phase === 'recording') && (
-        <div className="bg-white rounded-3xl border-2 border-slate-200 p-6 sm:p-8 shadow-md flex flex-col items-center gap-5 select-none">
-          {/* Timer + Max Badge */}
-          <div className="flex items-center gap-3">
-            <span
-              className={`font-mono text-2xl font-extrabold px-4 py-1 rounded-full border-2 ${
-                phase === 'recording'
-                  ? 'bg-rose-100 border-rose-700 text-rose-900'
-                  : 'bg-slate-100 border-slate-300 text-ukNavy'
-              }`}
-            >
-              {formatDuration(elapsedSec)} / {formatDuration(MAX_DURATION_SEC)}
-            </span>
-          </div>
-
-          {/* Giant Hold-to-Record Red Mic with SVG Progress Ring */}
-          <div className="relative w-48 h-48 flex items-center justify-center">
-            <svg
-              className="absolute inset-0 w-48 h-48 -rotate-90 pointer-events-none"
-              viewBox="0 0 192 192"
-              aria-hidden="true"
-            >
-              <circle
-                cx="96"
-                cy="96"
-                r={radius}
-                fill="none"
-                stroke="#E2E8F0"
-                strokeWidth="10"
-              />
-              <circle
-                cx="96"
-                cy="96"
-                r={radius}
-                fill="none"
-                stroke={phase === 'recording' ? '#BE123C' : '#BF360C'}
-                strokeWidth="10"
-                strokeLinecap="round"
-                strokeDasharray={circumference}
-                strokeDashoffset={dashOffset}
-                className="transition-[stroke-dashoffset] duration-200"
-              />
-            </svg>
-
-            <button
-              type="button"
-              onPointerDown={handlePointerDown}
-              onPointerUp={handlePointerUp}
-              onPointerCancel={handlePointerUp}
-              onKeyDown={handleKeyDown}
-              aria-pressed={phase === 'recording'}
-              aria-label={phase === 'recording' ? vt.record.recordingNow : vt.record.holdToRecord}
-              style={{ touchAction: 'none' }}
-              className={`relative w-36 h-36 rounded-full flex flex-col items-center justify-center gap-1 text-white font-extrabold shadow-xl border-4 border-white transition-transform ${
-                phase === 'recording'
-                  ? 'bg-rose-700 scale-110 ring-8 ring-rose-300/70'
-                  : 'bg-rose-600 hover:bg-rose-700 active:scale-105'
-              }`}
-            >
-              <Mic className={`w-14 h-14 ${phase === 'recording' ? 'animate-pulse motion-reduce:animate-none' : ''}`} aria-hidden="true" />
-            </button>
-          </div>
-
-          {/* Live Volume Waveform Bars */}
-          <div className="h-10 flex items-center justify-center gap-1.5" aria-hidden="true">
-            {levels.map((lvl, i) => (
-              <span
-                key={i}
-                className={`w-2 rounded-full transition-all duration-100 ${
-                  phase === 'recording' ? 'bg-rose-600' : 'bg-slate-300'
-                }`}
-                style={{ height: `${Math.round((phase === 'recording' ? lvl : 0.18) * 38)}px` }}
-              />
-            ))}
-          </div>
-
-          <div className="text-center space-y-1">
-            <p className={`text-lg font-extrabold ${phase === 'recording' ? 'text-rose-800' : 'text-ukNavy'}`}>
-              {phase === 'recording' ? vt.record.recordingNow : vt.record.holdToRecord}
-            </p>
-            <p className="text-xs text-slate-600 font-semibold">
-              {vt.record.maxTimeLabel} • {vt.record.keyboardHint}
-            </p>
-          </div>
-        </div>
+        <VoiceMicStage
+          phase={phase}
+          recordMode={recordMode}
+          onChangeRecordMode={setRecordMode}
+          elapsedSec={elapsedSec}
+          maxDurationSec={MAX_DURATION_SEC}
+          levels={levels}
+          onPointerDown={handlePointerDown}
+          onPointerUp={handlePointerUp}
+          onTapToggle={handleTapToggle}
+          onKeyDown={handleKeyDown}
+          vt={vt}
+        />
       )}
 
-      {/* Review Screen: Play / Re-record / Green Send */}
       {phase === 'review' && (
         <div className="bg-white rounded-3xl border-2 border-ukEmerald p-6 shadow-md space-y-5">
           <div className="flex items-center justify-center gap-3">
@@ -574,220 +499,69 @@ export default function VoiceRecordStep({
             </div>
           </div>
 
-          <VoiceAudioPlayer
-            blob={recordedBlob}
-            durationSec={recordedDurationSec}
+          <VoiceAudioPlayer blob={recordedBlob} durationSec={recordedDurationSec} vt={vt} />
+
+          <VoiceExtrasPanel
+            photoRecommended={photoRecommended}
+            photoData={photoData}
+            photoBusy={photoBusy}
+            photoError={photoError}
+            cameraInputRef={cameraInputRef}
+            galleryInputRef={galleryInputRef}
+            onPhotoSelected={handlePhotoSelected}
+            onRemovePhoto={handleRemovePhoto}
+            locationData={locationData}
+            locating={locating}
+            locationError={locationError}
+            onCaptureLocation={handleCaptureLocation}
+            onRemoveLocation={() => setLocationData(null)}
+            urgency={urgency}
+            onChangeUrgency={setUrgency}
             vt={vt}
           />
 
-          {/* Optional Extras: Photo + GPS Location Pin + 3-Icon Urgency */}
-          <div className="rounded-2xl bg-slate-50 border border-slate-200 p-4 space-y-4">
-            <p className="text-xs font-extrabold uppercase tracking-wider text-ukNavy">
-              {vt.record.extrasHeading}
-            </p>
-
-            {/* Photo & GPS Controls */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              {/* Optional Photo Block */}
-              <div
-                className={`rounded-2xl p-3 border-2 space-y-2.5 ${
-                  photoRecommended
-                    ? 'bg-amber-50 border-amber-400'
-                    : 'bg-white border-ukBorder'
-                }`}
+          {/* Explicit Unchecked-by-Default DPDP Consent Box */}
+          <div className="rounded-2xl bg-emerald-50/70 border-2 border-ukEmerald/60 p-3.5 space-y-2">
+            <div className="flex items-start gap-2.5">
+              <input
+                id="voice-dpdp-consent"
+                type="checkbox"
+                checked={consentChecked}
+                aria-required="true"
+                aria-invalid={Boolean(consentError) || undefined}
+                onChange={(e) => {
+                  setConsentChecked(e.target.checked);
+                  if (e.target.checked) setConsentError('');
+                }}
+                className="mt-1 h-5 w-5 rounded border-ukBorder accent-ukEmerald shrink-0"
+              />
+              <label htmlFor="voice-dpdp-consent" className="text-xs sm:text-sm font-semibold text-ukNavy leading-snug cursor-pointer flex-1">
+                {vt.record.consentLabel}
+              </label>
+              <button
+                type="button"
+                onClick={() => onSpeak(vt.record.consentSpeak, { force: true })}
+                aria-label={vt.listenPrompt}
+                className="p-2 rounded-xl bg-sky-100 hover:bg-sky-200 border border-sky-700 text-sky-950 shrink-0"
               >
-                <div className="flex items-center justify-between gap-2">
-                  <span className="inline-flex items-center gap-1.5 text-xs font-extrabold text-ukNavy">
-                    <Camera className="w-4 h-4 text-ukSaffron shrink-0" aria-hidden="true" />
-                    <span>{vt.record.photoLabel}</span>
-                  </span>
-                  {photoRecommended && !photoData && (
-                    <span className="text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-amber-200 text-amber-950">
-                      {vt.record.photoRecommended}
-                    </span>
-                  )}
-                </div>
-
-                {/* Hidden camera & gallery inputs */}
-                <input
-                  ref={cameraInputRef}
-                  type="file"
-                  accept="image/*"
-                  capture="environment"
-                  onChange={handlePhotoSelected}
-                  className="hidden"
-                  data-testid="voice-camera-input"
-                />
-                <input
-                  ref={galleryInputRef}
-                  type="file"
-                  accept="image/*"
-                  onChange={handlePhotoSelected}
-                  className="hidden"
-                  data-testid="voice-gallery-input"
-                />
-
-                {photoData ? (
-                  <div className="flex items-center gap-3 bg-white rounded-xl border border-ukEmerald p-2">
-                    <img
-                      src={photoData.previewUrl}
-                      alt={vt.record.photoLabel}
-                      className="w-14 h-14 rounded-lg object-cover border border-slate-200 shrink-0"
-                    />
-                    <div className="flex-1 min-w-0">
-                      <span className="inline-flex items-center gap-1 text-xs font-extrabold text-ukEmerald">
-                        <CheckCircle2 className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                        <span>{vt.record.photoLabel}</span>
-                      </span>
-                      <span className="block text-[11px] font-mono font-bold text-slate-600">
-                        {formatFileSize(photoData.sizeBytes)}
-                      </span>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={handleRemovePhoto}
-                      aria-label={vt.record.photoRemoveAria}
-                      className="w-9 h-9 rounded-full bg-rose-100 hover:bg-rose-200 border border-rose-700 text-rose-950 flex items-center justify-center shrink-0"
-                    >
-                      <X className="w-4 h-4" aria-hidden="true" />
-                    </button>
-                  </div>
-                ) : (
-                  <div className="flex items-center gap-2">
-                    <button
-                      type="button"
-                      disabled={photoBusy}
-                      onClick={() => cameraInputRef.current?.click()}
-                      className="flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-xl bg-ukNavy hover:bg-ukNavyDark text-white text-xs font-extrabold shadow-sm disabled:opacity-60"
-                    >
-                      {photoBusy ? (
-                        <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />
-                      ) : (
-                        <Camera className="w-4 h-4 text-ukSaffronLight" aria-hidden="true" />
-                      )}
-                      <span>{photoBusy ? vt.record.photoCompressing : vt.record.takePhotoBtn}</span>
-                    </button>
-                    <button
-                      type="button"
-                      disabled={photoBusy}
-                      onClick={() => galleryInputRef.current?.click()}
-                      className="inline-flex items-center justify-center gap-1 px-3 py-2.5 rounded-xl bg-white hover:bg-slate-100 border border-ukBorder text-ukNavy text-xs font-bold shrink-0"
-                    >
-                      <ImagePlus className="w-4 h-4" aria-hidden="true" />
-                      <span>{vt.record.galleryBtn}</span>
-                    </button>
-                  </div>
-                )}
-
-                {photoError && (
-                  <p role="alert" className="text-[11px] font-bold text-rose-800">
-                    {photoError}
-                  </p>
-                )}
-              </div>
-
-              {/* Optional GPS Location Block */}
-              <div className="rounded-2xl p-3 border-2 border-ukBorder bg-white space-y-2.5">
-                <span className="inline-flex items-center gap-1.5 text-xs font-extrabold text-ukNavy">
-                  <MapPin className="w-4 h-4 text-ukEmerald shrink-0" aria-hidden="true" />
-                  <span>{vt.record.locationLabel}</span>
-                </span>
-
-                {locationData ? (
-                  <div className="flex items-center justify-between gap-2 bg-emerald-50 rounded-xl border border-ukEmerald px-3 py-2">
-                    <div className="min-w-0">
-                      <span className="inline-flex items-center gap-1 text-xs font-extrabold text-ukEmerald">
-                        <CheckCircle2 className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                        <span>{vt.record.locationAdded}</span>
-                      </span>
-                      <span className="block text-[11px] font-mono font-bold text-slate-700 truncate">
-                        {locationData.lat.toFixed(4)}, {locationData.lng.toFixed(4)}
-                        {locationData.accuracyM > 0 ? ` (±${locationData.accuracyM}m)` : ''}
-                      </span>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => setLocationData(null)}
-                      aria-label={vt.record.locationRemoveAria}
-                      className="w-8 h-8 rounded-full bg-white hover:bg-rose-100 border border-rose-700 text-rose-950 flex items-center justify-center shrink-0"
-                    >
-                      <X className="w-4 h-4" aria-hidden="true" />
-                    </button>
-                  </div>
-                ) : (
-                  <button
-                    type="button"
-                    disabled={locating}
-                    onClick={handleCaptureLocation}
-                    className="w-full inline-flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-xl bg-emerald-50 hover:bg-emerald-100 border-2 border-ukEmerald text-emerald-950 text-xs font-extrabold disabled:opacity-60"
-                  >
-                    {locating ? (
-                      <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />
-                    ) : (
-                      <MapPin className="w-4 h-4 text-ukEmerald" aria-hidden="true" />
-                    )}
-                    <span>{locating ? vt.record.locatingBtn : vt.record.addLocationBtn}</span>
-                  </button>
-                )}
-
-                {locationError && (
-                  <p role="alert" className="text-[11px] font-bold text-rose-800">
-                    {locationError}
-                  </p>
-                )}
-              </div>
+                <Volume2 className="w-4 h-4" aria-hidden="true" />
+              </button>
             </div>
-
-            {/* 3-Icon Urgency Picker */}
-            <div className="space-y-2">
-              <p className="text-xs font-extrabold text-ukNavy">{vt.record.urgencyLabel}</p>
-              <div
-                role="radiogroup"
-                aria-label={vt.record.urgencyLabel}
-                className="grid grid-cols-3 gap-2"
+            <div className="flex items-center justify-between gap-2 pl-7">
+              <button
+                type="button"
+                onClick={onOpenPrivacy}
+                className="inline-flex items-center gap-1 text-[11px] font-bold text-ukEmerald underline"
               >
-                {[
-                  {
-                    id: 'one',
-                    label: vt.record.urgencyOne,
-                    Icon: Home,
-                    activeClass: 'bg-sky-100 border-sky-700 text-sky-950 ring-2 ring-sky-700/30',
-                    iconColor: 'text-sky-800',
-                  },
-                  {
-                    id: 'many',
-                    label: vt.record.urgencyMany,
-                    Icon: Users,
-                    activeClass: 'bg-amber-100 border-amber-600 text-amber-950 ring-2 ring-amber-600/30',
-                    iconColor: 'text-amber-800',
-                  },
-                  {
-                    id: 'urgent',
-                    label: vt.record.urgencyUrgent,
-                    Icon: AlertTriangle,
-                    activeClass: 'bg-rose-100 border-rose-700 text-rose-950 ring-2 ring-rose-700/30',
-                    iconColor: 'text-rose-800',
-                  },
-                ].map(({ id, label, Icon, activeClass, iconColor }) => {
-                  const active = urgency === id;
-                  return (
-                    <button
-                      key={id}
-                      type="button"
-                      role="radio"
-                      aria-checked={active}
-                      onClick={() => setUrgency(id)}
-                      className={`rounded-xl border-2 px-2 py-2.5 flex flex-col items-center justify-center gap-1 text-center text-xs font-extrabold transition-all ${
-                        active ? activeClass : 'bg-white border-ukBorder text-slate-700 hover:bg-slate-100'
-                      }`}
-                    >
-                      <Icon className={`w-5 h-5 ${active ? iconColor : 'text-slate-600'}`} aria-hidden="true" />
-                      <span className="leading-tight">{label}</span>
-                    </button>
-                  );
-                })}
-              </div>
+                <ShieldCheck className="w-3.5 h-3.5" aria-hidden="true" />
+                <span>{vt.record.privacyNoticeLink}</span>
+              </button>
             </div>
+            {consentError && (
+              <p role="alert" className="text-xs font-bold text-rose-800 pl-7">
+                {consentError}
+              </p>
+            )}
           </div>
 
           <div className="grid grid-cols-2 gap-3 pt-1">
@@ -818,44 +592,10 @@ export default function VoiceRecordStep({
         </div>
       )}
 
-      {/* Graceful Mic Blocked / Unsupported Browser Fallback */}
       {(phase === 'mic_denied' || phase === 'unsupported') && (
-        <div
-          role="alert"
-          className="bg-rose-50 rounded-3xl border-2 border-rose-700 p-6 sm:p-8 text-center space-y-4 shadow-sm"
-        >
-          <div className="w-16 h-16 rounded-full bg-rose-100 border-2 border-rose-700 flex items-center justify-center mx-auto">
-            <MicOff className="w-8 h-8 text-rose-800" aria-hidden="true" />
-          </div>
-          <h2 className="text-xl font-extrabold text-rose-950">
-            {phase === 'unsupported' ? vt.record.micUnsupportedTitle : vt.record.micDeniedTitle}
-          </h2>
-          <p className="text-sm font-medium text-rose-900 max-w-md mx-auto">
-            {phase === 'unsupported' ? vt.record.micUnsupportedDesc : vt.record.micDeniedDesc}
-          </p>
-          <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
-            <a
-              href="tel:1905"
-              className="inline-flex items-center gap-2 px-6 py-3.5 rounded-2xl bg-ukEmerald hover:bg-emerald-800 text-white font-extrabold text-base shadow-md"
-            >
-              <PhoneCall className="w-5 h-5" aria-hidden="true" />
-              <span>{vt.call1905}</span>
-            </a>
-            {phase === 'mic_denied' && (
-              <button
-                type="button"
-                onClick={handleRetryMic}
-                className="inline-flex items-center gap-2 px-5 py-3.5 rounded-2xl bg-white hover:bg-slate-100 border-2 border-ukBorder text-ukNavy font-extrabold text-sm"
-              >
-                <RotateCcw className="w-4 h-4" aria-hidden="true" />
-                <span>{vt.record.retryMicBtn}</span>
-              </button>
-            )}
-          </div>
-        </div>
+        <VoiceMicFallback phase={phase} onRetry={handleRetryMic} vt={vt} />
       )}
 
-      {/* Back Navigation */}
       <div className="flex justify-start">
         <button
           type="button"

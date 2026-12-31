@@ -12,6 +12,7 @@ import {
   Landmark,
   Mic,
   Headphones,
+  Lock,
 } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import UttarakhandEmblem from '../common/UttarakhandEmblem';
@@ -19,6 +20,7 @@ import UttarakhandEmblem from '../common/UttarakhandEmblem';
 export default function Header() {
   const {
     t,
+    user,
     activePage,
     activeModal,
     grievanceTab,
@@ -49,11 +51,17 @@ export default function Header() {
   // Only one action-strip button can be highlighted at a time (press > hover > current page/tab/modal)
   const highlightedAction = pressedAction ?? hoveredAction ?? activeAction;
 
+  const isOfficer = user?.role === 'officer';
   const actionItems = [
     { id: 'register', label: t.actionStrip.register, Icon: FilePlus2 },
     { id: 'voiceComplaint', label: t.actionStrip.voiceComplaint, Icon: Mic },
     { id: 'myComplaints', label: t.actionStrip.myComplaints, Icon: ClipboardList },
-    { id: 'careQueue', label: t.actionStrip.careQueue, Icon: Headphones, badge: pendingVoiceCount },
+    {
+      id: 'careQueue',
+      label: t.actionStrip.careQueue,
+      Icon: isOfficer ? Headphones : Lock,
+      badge: isOfficer ? pendingVoiceCount : 0,
+    },
     { id: 'cpgrams', label: t.actionStrip.cpgrams, Icon: Globe2 },
     { id: 'manual', label: t.actionStrip.manual, Icon: BookOpen },
     { id: 'allServices', label: t.actionStrip.allServices, Icon: Landmark },

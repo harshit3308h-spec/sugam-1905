@@ -1,13 +1,29 @@
 // Popup shown when clicking any of the 15 service cards or search results (purpose, documents, SLA, official link).
 
-import React from 'react';
-import { X, ShieldCheck, CheckCircle2, ExternalLink } from 'lucide-react';
+import React, { useState } from 'react';
+import { X, ShieldCheck, CheckCircle2, ExternalLink, Volume2, VolumeX } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import { getLocalizedService } from '../../data/services';
+import { isSpeechSupported, speakText, stopSpeech } from '../../utils/speech';
 
 export default function ServiceDetailModal({ service, onClose }) {
-  const { t, isDevanagari, setActiveModal, setGrievanceTab, navigateTo } = useApp();
+  const { t, lang, isDevanagari, setActiveModal, setGrievanceTab, navigateTo } = useApp();
   const localized = getLocalizedService(service, isDevanagari);
+  const [speaking, setSpeaking] = useState(false);
+
+  const handleToggleSpeak = () => {
+    if (speaking) {
+      stopSpeech();
+      setSpeaking(false);
+      return;
+    }
+    const text = `${localized.primaryName}. ${localized.purpose}. ${localized.affidavitNote}. ${t.serviceModal.expectedSla} ${localized.sla}. ${t.serviceModal.documentsTitle}: ${localized.documents.join(', ')}.`;
+    const res = speakText(text, lang, {
+      onStart: () => setSpeaking(true),
+      onEnd: () => setSpeaking(false),
+    });
+    if (!res.ok) setSpeaking(false);
+  };
 
   return (
     <div>
@@ -32,6 +48,23 @@ export default function ServiceDetailModal({ service, onClose }) {
 
       {/* Body */}
       <div className="p-6 space-y-5">
+        {isSpeechSupported() && (
+          <div className="flex justify-end">
+            <button
+              type="button"
+              onClick={handleToggleSpeak}
+              aria-pressed={speaking}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-sky-100 hover:bg-sky-200 border border-sky-700 text-sky-950 text-xs font-bold"
+            >
+              {speaking ? (
+                <VolumeX className="w-3.5 h-3.5" aria-hidden="true" />
+              ) : (
+                <Volume2 className="w-3.5 h-3.5" aria-hidden="true" />
+              )}
+              <span>{t.grievanceExtra.listenServiceBtn}</span>
+            </button>
+          </div>
+        )}
         <div>
           <h4 className="text-xs font-extrabold uppercase tracking-wider text-slate-600 mb-1">
             {t.serviceModal.purposeTitle}

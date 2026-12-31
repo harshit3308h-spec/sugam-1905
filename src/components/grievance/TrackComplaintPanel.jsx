@@ -1,6 +1,8 @@
-// Complaint lookup by ID or mobile number, showing the 4-stage timeline, attachment name, and rating CTA.
+// Complaint lookup with privacy gate (Ticket ID + last 4 mobile digits for non-demo tickets),
+// sample-only quick chips, SLA & escalation badges, status history audit trail, re-open flow,
+// real photo preview for form uploads, and spoken status readout.
 
-import React, { useEffect, useState } from 'react';
+import React, { useState } from 'react';
 import {
   Search,
   CheckCircle2,
@@ -15,44 +17,90 @@ import {
   ExternalLink,
   AlertTriangle,
   Users,
+  Lock,
+  RotateCcw,
+  Volume2,
+  History,
 } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import { getDistrictDisplay, getDepartmentDisplay } from '../../data/complaints';
+import { getBlockDisplay, getSlaStatus } from '../../data/uttarakhandLocations';
 import { VOICE_TRANSLATIONS } from '../../data/voiceTranslations';
+import { isSameMobileLast4, maskPhone } from '../../utils/shareLink';
+import { isSpeechSupported, speakText } from '../../utils/speech';
 import VoiceAudioPlayer from '../voice/VoiceAudioPlayer';
 import VoicePhotoViewer from '../voice/VoicePhotoViewer';
 
 export default function TrackComplaintPanel() {
-  const { t, lang, isDevanagari, complaints, trackedId, setTrackedId, setActiveModal } = useApp();
+  const {
+    t,
+    lang,
+    isDevanagari,
+    complaints,
+    trackedId,
+    setTrackedId,
+    reopenComplaint,
+    setActiveModal,
+  } = useApp();
   const vt = VOICE_TRANSLATIONS[lang] || VOICE_TRANSLATIONS.en;
-  const [trackInput, setTrackInput] = useState(trackedId);
 
-  // Keep search input in sync when another button selects a complaint to track
-  useEffect(() => {
+  const [trackInput, setTrackInput] = useState(trackedId);
+  const [last4Input, setLast4Input] = useState('');
+  const [verifiedIds, setVerifiedIds] = useState(() => new Set());
+  const [verifyError, setVerifyError] = useState('');
+
+  const [reopenOpen, setReopenOpen] = useState(false);
+  const [reopenReason, setReopenReason] = useState('');
+  const [prevTrackedId, setPrevTrackedId] = useState(trackedId);
+
+  // Sync local input & transient UI state when another button selects a different complaint
+  if (trackedId !== prevTrackedId) {
+    setPrevTrackedId(trackedId);
     setTrackInput(trackedId);
-  }, [trackedId]);
+    setVerifyError('');
+    setReopenOpen(false);
+    setReopenReason('');
+  }
+
+  const sampleChips = complaints.filter((c) => Boolean(c.isDemoSample));
 
   const handleTrackSearch = (e) => {
     e.preventDefault();
+    setVerifyError('');
     const rawQuery = trackInput.trim();
     if (!rawQuery) return;
 
     const lowerQuery = rawQuery.toLowerCase();
-    // Allow spaces, dashes, or +91 prefix when searching by 10-digit phone number
-    const digitsOnly = rawQuery.replace(/\D/g, '');
-    const normalizedPhone = digitsOnly.length >= 10 ? digitsOnly.slice(-10) : '';
+    const found = complaints.find((c) => c.id.toLowerCase() === lowerQuery);
 
-    const found = complaints.find((c) => (
-      c.id.toLowerCase() === lowerQuery ||
-      (normalizedPhone !== '' && c.mobile.replace(/\D/g, '') === normalizedPhone)
-    ));
-
+    if (found && !found.isDemoSample && last4Input.trim().length === 4) {
+      if (isSameMobileLast4(found.mobile, last4Input)) {
+        setVerifiedIds((prev) => new Set(prev).add(found.id));
+      } else {
+        setVerifyError(t.grievanceExtra.verifyGateError);
+      }
+    }
     setTrackedId(found ? found.id : rawQuery);
   };
 
   const activeComplaint = complaints.find(
     (c) => c.id.toLowerCase() === trackedId.toLowerCase()
   );
+
+  const isUnlocked = Boolean(
+    activeComplaint && (activeComplaint.isDemoSample || verifiedIds.has(activeComplaint.id))
+  );
+
+  const handleVerifyGate = (e) => {
+    e.preventDefault();
+    if (!activeComplaint) return;
+    if (isSameMobileLast4(activeComplaint.mobile, last4Input)) {
+      setVerifiedIds((prev) => new Set(prev).add(activeComplaint.id));
+      setVerifyError('');
+    } else {
+      setVerifyError(t.grievanceExtra.verifyGateError);
+    }
+  };
 
   const stages = [
     { num: 1, label: t.grievance.stage1 },
@@ -61,10 +109,37 @@ export default function TrackComplaintPanel() {
     { num: 4, label: t.grievance.stage4 },
   ];
 
+  const renderSlaBadge = (item) => {
+    const sla = getSlaStatus(item.slaDueAt, item.stage);
+    if (sla.state === 'resolved' || sla.state === 'none') return null;
+    if (sla.state === 'overdue') {
+      return (
+        <span className="inline-flex items-center gap-1 text-xs font-bold px-2.5 py-0.5 rounded-full bg-rose-100 text-rose-900 border border-rose-700">
+          <AlertTriangle className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+          <span>{t.grievanceExtra.slaOverdue} {sla.daysDelta} {t.grievanceExtra.slaDaysWord}</span>
+        </span>
+      );
+    }
+    if (sla.state === 'due_soon') {
+      return (
+        <span className="inline-flex items-center gap-1 text-xs font-bold px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-950 border border-amber-600">
+          <Clock className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+          <span>{t.grievanceExtra.slaDueSoon} {sla.daysDelta} {t.grievanceExtra.slaHoursWord}</span>
+        </span>
+      );
+    }
+    return (
+      <span className="inline-flex items-center gap-1 text-xs font-bold px-2.5 py-0.5 rounded-full bg-emerald-50 text-ukEmerald border border-ukEmerald">
+        <Clock className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+        <span>{t.grievanceExtra.slaOnTrack} {sla.daysDelta} {t.grievanceExtra.slaDaysWord}</span>
+      </span>
+    );
+  };
+
   return (
     <div className="bg-slate-50 rounded-2xl border border-slate-200 p-5 sm:p-8 shadow-sm space-y-6">
-      {/* Search Bar */}
-      <form onSubmit={handleTrackSearch} className="flex flex-col sm:flex-row gap-3">
+      {/* Search Bar: Ticket ID + optional Last-4 Mobile Digits */}
+      <form onSubmit={handleTrackSearch} className="flex flex-col md:flex-row gap-3">
         <label htmlFor="track-id-input" className="sr-only">
           {t.grievance.trackPlaceholder}
         </label>
@@ -73,8 +148,24 @@ export default function TrackComplaintPanel() {
           type="text"
           value={trackInput}
           onChange={(e) => setTrackInput(e.target.value)}
-          placeholder={t.grievance.trackPlaceholder}
-          className="flex-1 rounded-xl border border-ukBorder bg-white px-4 py-3 text-sm font-medium text-slate-900 placeholder:text-slate-600 focus:border-ukSaffron"
+          placeholder="UK-1905-2026-XXXXXX"
+          className="flex-1 rounded-xl border border-ukBorder bg-white px-4 py-3 text-sm font-mono font-medium text-slate-900 placeholder:text-slate-600 focus:border-ukSaffron"
+        />
+        <label htmlFor="track-last4-input" className="sr-only">
+          {t.grievanceExtra.verifyLast4Label}
+        </label>
+        <input
+          id="track-last4-input"
+          type="text"
+          inputMode="numeric"
+          maxLength={4}
+          value={last4Input}
+          onChange={(e) => {
+            setLast4Input(e.target.value.replace(/\D/g, '').slice(0, 4));
+            if (verifyError) setVerifyError('');
+          }}
+          placeholder={t.grievanceExtra.verifyLast4Placeholder}
+          className="md:w-44 rounded-xl border border-ukBorder bg-white px-4 py-3 text-sm font-mono font-medium text-slate-900 placeholder:text-slate-600 focus:border-ukSaffron"
         />
         <button
           type="submit"
@@ -85,37 +176,89 @@ export default function TrackComplaintPanel() {
         </button>
       </form>
 
-      {/* One-Click Sample & Filed Complaint Chips */}
-      <div className="flex flex-wrap items-center gap-2">
-        <span className="text-xs font-bold text-slate-600">{t.grievance.sampleChipsLabel}</span>
-        {complaints.map((item) => {
-          const isSelected = item.id.toLowerCase() === trackedId.toLowerCase();
-          return (
-            <button
-              key={item.id}
-              type="button"
-              onClick={() => {
-                setTrackedId(item.id);
-                setTrackInput(item.id);
-              }}
-              aria-pressed={isSelected}
-              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-mono font-bold border ${
-                isSelected
-                  ? 'bg-ukSaffron text-white border-ukSaffron shadow-sm'
-                  : 'bg-white text-ukNavy border-ukBorder hover:border-ukSaffron hover:bg-orange-50'
-              }`}
-            >
-              {isSelected && <CheckCircle2 className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />}
-              <span>
-                {item.id} ({getDistrictDisplay(item.district, isDevanagari)})
-              </span>
-            </button>
-          );
-        })}
+      {/* One-Click Sample Demo Chips ONLY (never expose real citizen tickets publicly) */}
+      <div className="space-y-1.5">
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="text-xs font-bold text-slate-600">{t.grievance.sampleChipsLabel}</span>
+          {sampleChips.map((item) => {
+            const isSelected = item.id.toLowerCase() === trackedId.toLowerCase();
+            return (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => {
+                  setTrackedId(item.id);
+                  setTrackInput(item.id);
+                }}
+                aria-pressed={isSelected}
+                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-mono font-bold border ${
+                  isSelected
+                    ? 'bg-ukSaffron text-white border-ukSaffron shadow-sm'
+                    : 'bg-white text-ukNavy border-ukBorder hover:border-ukSaffron hover:bg-orange-50'
+                }`}
+              >
+                {isSelected && <CheckCircle2 className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />}
+                <span>
+                  {item.id} ({getDistrictDisplay(item.district, isDevanagari)})
+                </span>
+              </button>
+            );
+          })}
+        </div>
+        <p className="text-[11px] font-medium text-slate-600">{t.grievanceExtra.sampleChipsNote}</p>
       </div>
 
-      {/* Complaint Detail & 4-Stage Timeline */}
-      {activeComplaint ? (() => {
+      {/* Complaint Detail / Privacy Gate / Not Found */}
+      {activeComplaint && !isUnlocked ? (
+        <form
+          onSubmit={handleVerifyGate}
+          className="bg-white rounded-2xl border-2 border-ukNavy p-6 shadow-sm space-y-4 max-w-xl"
+        >
+          <div className="flex items-start gap-3">
+            <div className="w-10 h-10 rounded-xl bg-orange-100 text-ukSaffron flex items-center justify-center shrink-0">
+              <Lock className="w-5 h-5" aria-hidden="true" />
+            </div>
+            <div>
+              <h3 className="text-base font-extrabold text-ukNavy">{t.grievanceExtra.verifyGateTitle}</h3>
+              <p className="text-xs sm:text-sm text-slate-700 mt-0.5">
+                {t.grievanceExtra.verifyGateText}{' '}
+                <strong className="font-mono text-ukSaffron">{activeComplaint.id}</strong>.
+              </p>
+            </div>
+          </div>
+
+          {verifyError && (
+            <p role="alert" className="text-xs font-bold text-rose-800 bg-rose-50 border border-rose-300 px-3 py-2 rounded-lg">
+              {verifyError}
+            </p>
+          )}
+
+          <div className="flex flex-col sm:flex-row gap-2.5">
+            <label htmlFor="gate-last4-input" className="sr-only">
+              {t.grievanceExtra.verifyLast4Label}
+            </label>
+            <input
+              id="gate-last4-input"
+              type="text"
+              inputMode="numeric"
+              maxLength={4}
+              value={last4Input}
+              onChange={(e) => {
+                setLast4Input(e.target.value.replace(/\D/g, '').slice(0, 4));
+                if (verifyError) setVerifyError('');
+              }}
+              placeholder={t.grievanceExtra.verifyLast4Placeholder}
+              className="flex-1 rounded-xl border border-ukBorder bg-white px-3.5 py-2.5 text-sm font-mono text-slate-900"
+            />
+            <button
+              type="submit"
+              className="px-5 py-2.5 rounded-xl bg-ukNavy hover:bg-ukNavyDark text-white text-sm font-bold shrink-0"
+            >
+              {t.grievanceExtra.verifyGateBtn}
+            </button>
+          </div>
+        </form>
+      ) : activeComplaint ? (() => {
         const displaySubject =
           isDevanagari && activeComplaint.hi ? activeComplaint.hi.subject : activeComplaint.subject;
         const displayDescription =
@@ -124,11 +267,26 @@ export default function TrackComplaintPanel() {
           isDevanagari && activeComplaint.hi ? activeComplaint.hi.filedDate : activeComplaint.filedDate;
         const displayOfficerNote =
           isDevanagari && activeComplaint.hi ? activeComplaint.hi.officerNote : activeComplaint.officerNote;
+        const currentStageLabel = stages.find((s) => s.num === activeComplaint.stage)?.label || stages[0].label;
+
+        const handleListenStatus = () => {
+          speakText(
+            `${displaySubject}. ${currentStageLabel}. ${t.grievanceExtra.latestUpdate} ${displayOfficerNote}`,
+            lang
+          );
+        };
+
+        const handleReopenSubmit = (e) => {
+          e.preventDefault();
+          reopenComplaint(activeComplaint.id, reopenReason);
+          setReopenOpen(false);
+          setReopenReason('');
+        };
 
         return (
           <div className="bg-white rounded-2xl border border-slate-200 p-5 sm:p-6 shadow-sm space-y-6">
             <div className="flex flex-col md:flex-row md:items-start justify-between gap-4 border-b border-slate-100 pb-4">
-              <div>
+              <div className="space-y-2">
                 <div className="flex items-center gap-2 flex-wrap">
                   <span className="font-mono text-sm font-extrabold text-ukSaffron bg-orange-50 px-2.5 py-0.5 rounded border border-ukSaffron">
                     {activeComplaint.id}
@@ -144,6 +302,10 @@ export default function TrackComplaintPanel() {
                       <span>{t.grievanceExtra.statusInProgress}</span>
                     </span>
                   )}
+                  <span className="text-xs font-bold px-2.5 py-0.5 rounded-full bg-slate-100 text-ukNavy border border-ukBorder">
+                    {t.grievanceExtra.escalationLabel} {activeComplaint.escalationLevel || 'L1'}
+                  </span>
+                  {renderSlaBadge(activeComplaint)}
                   {activeComplaint.source === 'voice' && (
                     <span className="inline-flex items-center gap-1 text-xs font-bold px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-950 border border-amber-600">
                       <Mic className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
@@ -156,10 +318,22 @@ export default function TrackComplaintPanel() {
                     </span>
                   )}
                 </div>
-                <h3 className="text-lg font-extrabold text-ukNavy mt-2">
+                <h3 className="text-lg font-extrabold text-ukNavy">
                   {displaySubject}
                 </h3>
-                <p className="text-sm text-slate-600 mt-1">{displayDescription}</p>
+                <p className="text-sm text-slate-600">{displayDescription}</p>
+
+                {isSpeechSupported() && (
+                  <button
+                    type="button"
+                    onClick={handleListenStatus}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-sky-100 hover:bg-sky-200 border border-sky-700 text-sky-950 text-xs font-bold"
+                  >
+                    <Volume2 className="w-3.5 h-3.5" aria-hidden="true" />
+                    <span>{t.grievanceExtra.listenStatusBtn}</span>
+                  </button>
+                )}
+
                 {activeComplaint.source === 'voice' && (
                   <div className="mt-3 space-y-2 max-w-md">
                     <div className="inline-flex items-center gap-1.5 text-xs font-bold text-amber-900">
@@ -181,41 +355,43 @@ export default function TrackComplaintPanel() {
                       vt={vt}
                       compact
                     />
-                    {(activeComplaint.photoId || activeComplaint.location || activeComplaint.urgency === 'urgent' || activeComplaint.urgency === 'many') && (
-                      <div className="flex flex-wrap items-center gap-2 pt-1">
-                        {activeComplaint.urgency === 'urgent' && (
-                          <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-extrabold bg-rose-100 text-rose-900 border border-rose-700">
-                            <AlertTriangle className="w-3.5 h-3.5" aria-hidden="true" />
-                            <span>{vt.record.urgencyUrgent}</span>
-                          </span>
-                        )}
-                        {activeComplaint.urgency === 'many' && (
-                          <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-extrabold bg-amber-100 text-amber-950 border border-amber-600">
-                            <Users className="w-3.5 h-3.5" aria-hidden="true" />
-                            <span>{vt.record.urgencyMany}</span>
-                          </span>
-                        )}
-                        {activeComplaint.photoId && (
-                          <VoicePhotoViewer
-                            photoId={activeComplaint.photoId}
-                            sizeBytes={activeComplaint.photoSizeBytes || 0}
-                            vt={vt}
-                            compact
-                          />
-                        )}
-                        {activeComplaint.location && (
-                          <a
-                            href={`https://www.google.com/maps?q=${activeComplaint.location.lat},${activeComplaint.location.lng}`}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-emerald-50 hover:bg-emerald-100 border border-ukEmerald text-emerald-950 text-xs font-extrabold"
-                          >
-                            <MapPin className="w-3.5 h-3.5 text-ukEmerald" aria-hidden="true" />
-                            <span>{vt.care.openInMapsBtn}</span>
-                            <ExternalLink className="w-3 h-3 text-ukEmerald" aria-hidden="true" />
-                          </a>
-                        )}
-                      </div>
+                  </div>
+                )}
+
+                {(activeComplaint.photoId || activeComplaint.location || activeComplaint.urgency === 'urgent' || activeComplaint.urgency === 'many') && (
+                  <div className="flex flex-wrap items-center gap-2 pt-1">
+                    {activeComplaint.urgency === 'urgent' && (
+                      <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-extrabold bg-rose-100 text-rose-900 border border-rose-700">
+                        <AlertTriangle className="w-3.5 h-3.5" aria-hidden="true" />
+                        <span>{vt.record.urgencyUrgent}</span>
+                      </span>
+                    )}
+                    {activeComplaint.urgency === 'many' && (
+                      <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-extrabold bg-amber-100 text-amber-950 border border-amber-600">
+                        <Users className="w-3.5 h-3.5" aria-hidden="true" />
+                        <span>{vt.record.urgencyMany}</span>
+                      </span>
+                    )}
+                    {activeComplaint.photoId && (
+                      <VoicePhotoViewer
+                        photoId={activeComplaint.photoId}
+                        sizeBytes={activeComplaint.photoSizeBytes || 0}
+                        vt={vt}
+                        compact
+                      />
+                    )}
+                    {activeComplaint.location && (
+                      <a
+                        href={`https://www.google.com/maps?q=${activeComplaint.location.lat},${activeComplaint.location.lng}`}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-emerald-50 hover:bg-emerald-100 border border-ukEmerald text-emerald-950 text-xs font-extrabold"
+                      >
+                        <MapPin className="w-3.5 h-3.5 text-ukEmerald" aria-hidden="true" />
+                        <span>{vt.care.openInMapsBtn}</span>
+                        <ExternalLink className="w-3 h-3 text-ukEmerald" aria-hidden="true" />
+                        <span className="sr-only"> ({t.common.opensInNewTab})</span>
+                      </a>
                     )}
                   </div>
                 )}
@@ -227,6 +403,13 @@ export default function TrackComplaintPanel() {
                   <strong>{t.grievanceExtra.metaDistrict}</strong>{' '}
                   {getDistrictDisplay(activeComplaint.district, isDevanagari)}
                 </p>
+                {activeComplaint.block && (
+                  <p className="flex items-center gap-1.5">
+                    <MapPin className="w-3.5 h-3.5 text-ukNavy" aria-hidden="true" />
+                    <strong>{t.grievanceExtra.metaBlock}</strong>{' '}
+                    {getBlockDisplay(activeComplaint.district, activeComplaint.block, isDevanagari)}
+                  </p>
+                )}
                 <p className="flex items-center gap-1.5">
                   <Building2 className="w-3.5 h-3.5 text-ukNavy" aria-hidden="true" />
                   <strong>{t.grievanceExtra.metaDept}</strong>{' '}
@@ -236,11 +419,19 @@ export default function TrackComplaintPanel() {
                   <Clock className="w-3.5 h-3.5 text-ukEmerald" aria-hidden="true" />
                   <strong>{t.grievanceExtra.metaFiled}</strong> {displayFiledDate}
                 </p>
-                {activeComplaint.attachmentName && (
-                  <p className="flex items-center gap-1.5">
+                {activeComplaint.mobile && (
+                  <p className="font-mono text-[11px]">
+                    <strong>{t.grievanceExtra.maskedMobileLabel}</strong> {maskPhone(activeComplaint.mobile)}
+                  </p>
+                )}
+                {activeComplaint.attachmentName && !activeComplaint.photoId && (
+                  <p className="flex items-center gap-1.5 flex-wrap">
                     <Paperclip className="w-3.5 h-3.5 text-ukSaffron" aria-hidden="true" />
                     <strong>{t.grievanceExtra.metaAttachment}</strong>{' '}
                     <span className="font-mono break-all">{activeComplaint.attachmentName}</span>
+                    {activeComplaint.isDemoSample && (
+                      <span className="text-[10px] text-slate-600">{t.grievanceExtra.sampleFilenameTag}</span>
+                    )}
                   </p>
                 )}
               </div>
@@ -292,22 +483,98 @@ export default function TrackComplaintPanel() {
               </ol>
             </div>
 
-            {/* Officer Action Note & Survey CTA */}
-            <div className="bg-orange-50/70 border border-orange-200 rounded-xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-              <div className="text-sm text-slate-800">
-                <span className="font-extrabold text-ukNavy">{t.grievanceExtra.latestUpdate} </span>
-                <span>{displayOfficerNote}</span>
+            {/* Timestamped Status History / Audit Trail */}
+            {Array.isArray(activeComplaint.statusHistory) && activeComplaint.statusHistory.length > 0 && (
+              <details className="rounded-xl bg-slate-50 border border-slate-200 p-3.5">
+                <summary className="cursor-pointer inline-flex items-center gap-1.5 text-xs font-extrabold text-ukNavy">
+                  <History className="w-4 h-4 text-ukSaffron" aria-hidden="true" />
+                  <span>
+                    {t.grievanceExtra.historyHeading} ({activeComplaint.statusHistory.length})
+                  </span>
+                </summary>
+                <ol className="mt-3 space-y-2 border-l-2 border-ukBorder pl-3.5">
+                  {activeComplaint.statusHistory.map((ev, idx) => (
+                    <li key={`${ev.timestamp}-${idx}`} className="text-xs text-slate-700">
+                      <p className="font-bold text-ukNavy">
+                        {ev.status}{' '}
+                        <span className="font-normal text-slate-600">
+                          • {ev.actor} •{' '}
+                          {new Date(ev.timestamp).toLocaleString(isDevanagari ? 'hi-IN' : 'en-IN', {
+                            day: '2-digit',
+                            month: 'short',
+                            hour: '2-digit',
+                            minute: '2-digit',
+                          })}
+                        </span>
+                      </p>
+                      <p className="mt-0.5">{isDevanagari && ev.noteHi ? ev.noteHi : ev.note}</p>
+                    </li>
+                  ))}
+                </ol>
+              </details>
+            )}
+
+            {/* Officer Action Note, Re-open Escalation & Survey CTA */}
+            <div className="bg-orange-50/70 border border-orange-200 rounded-xl p-4 space-y-3">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                <div className="text-sm text-slate-800">
+                  <span className="font-extrabold text-ukNavy">{t.grievanceExtra.latestUpdate} </span>
+                  <span>{displayOfficerNote}</span>
+                </div>
+                <div className="flex flex-wrap gap-2 shrink-0">
+                  {activeComplaint.stage === 4 && !reopenOpen && (
+                    <button
+                      type="button"
+                      onClick={() => setReopenOpen(true)}
+                      className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-lg bg-white hover:bg-rose-50 border border-rose-700 text-rose-900 text-xs font-bold"
+                    >
+                      <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
+                      <span>{t.grievanceExtra.reopenBtn}</span>
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setActiveModal({ type: 'survey', complaintId: activeComplaint.id })
+                    }
+                    className="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-lg bg-ukSaffron hover:bg-ukSaffronDark text-white text-xs font-bold"
+                  >
+                    <Star className="w-4 h-4 fill-white" aria-hidden="true" />
+                    <span>{t.grievance.rateService}</span>
+                  </button>
+                </div>
               </div>
-              <button
-                type="button"
-                onClick={() =>
-                  setActiveModal({ type: 'survey', complaintId: activeComplaint.id })
-                }
-                className="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-lg bg-ukSaffron hover:bg-ukSaffronDark text-white text-xs font-bold shrink-0"
-              >
-                <Star className="w-4 h-4 fill-white" aria-hidden="true" />
-                <span>{t.grievance.rateService}</span>
-              </button>
+
+              {reopenOpen && (
+                <form onSubmit={handleReopenSubmit} className="pt-2 border-t border-orange-200 space-y-2">
+                  <label htmlFor="reopen-reason" className="sr-only">
+                    {t.grievanceExtra.reopenPlaceholder}
+                  </label>
+                  <input
+                    id="reopen-reason"
+                    type="text"
+                    value={reopenReason}
+                    onChange={(e) => setReopenReason(e.target.value)}
+                    placeholder={t.grievanceExtra.reopenPlaceholder}
+                    className="w-full rounded-xl border border-ukBorder bg-white px-3.5 py-2 text-xs sm:text-sm text-slate-900"
+                  />
+                  <div className="flex gap-2">
+                    <button
+                      type="submit"
+                      className="px-4 py-2 rounded-lg bg-rose-700 hover:bg-rose-800 text-white text-xs font-bold"
+                    >
+                      {t.grievanceExtra.reopenSubmitBtn}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setReopenOpen(false)}
+                      className="px-4 py-2 rounded-lg bg-white border border-ukBorder text-ukNavy text-xs font-bold"
+                    >
+                      {t.grievanceExtra.reopenCancelBtn}
+                    </button>
+                  </div>
+                </form>
+              )}
             </div>
           </div>
         );

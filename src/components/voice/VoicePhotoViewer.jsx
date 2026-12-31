@@ -1,10 +1,11 @@
 // Shared photo thumbnail + click-to-zoom lightbox viewer for IndexedDB citizen photos.
 // Cleans up object URLs cleanly on unmount/change and supports Escape key to close the lightbox.
 
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { X, ZoomIn, ImageOff } from 'lucide-react';
 import { getPhotoClip } from '../../utils/voiceStorage';
 import { formatFileSize } from '../../utils/imageCompress';
+import { useDialogA11y } from '../../hooks/useDialogA11y';
 
 export default function VoicePhotoViewer({
   photoId = null,
@@ -13,16 +14,16 @@ export default function VoicePhotoViewer({
   vt,
   compact = false,
 }) {
-  const [photoUrl, setPhotoUrl] = useState(null);
-  const [status, setStatus] = useState('loading'); // 'loading' | 'ready' | 'missing'
+  const sourceKey = `${photoId || ''}:${blob ? 'blob' : ''}`;
+  const [loaded, setLoaded] = useState({ key: '', url: null, status: 'loading' });
   const [isZoomed, setIsZoomed] = useState(false);
+  const lightboxRef = useRef(null);
+
+  useDialogA11y(isZoomed, () => setIsZoomed(false), lightboxRef);
 
   useEffect(() => {
     let cancelled = false;
     let createdUrl = null;
-
-    setStatus('loading');
-    setIsZoomed(false);
 
     async function load() {
       try {
@@ -33,17 +34,17 @@ export default function VoicePhotoViewer({
         }
         if (cancelled) return;
         if (!sourceBlob) {
-          setPhotoUrl(null);
-          setStatus('missing');
+          setLoaded({ key: sourceKey, url: null, status: 'missing' });
+          setIsZoomed(false);
           return;
         }
         createdUrl = URL.createObjectURL(sourceBlob);
-        setPhotoUrl(createdUrl);
-        setStatus('ready');
+        setLoaded({ key: sourceKey, url: createdUrl, status: 'ready' });
+        setIsZoomed(false);
       } catch {
         if (!cancelled) {
-          setPhotoUrl(null);
-          setStatus('missing');
+          setLoaded({ key: sourceKey, url: null, status: 'missing' });
+          setIsZoomed(false);
         }
       }
     }
@@ -53,16 +54,10 @@ export default function VoicePhotoViewer({
       cancelled = true;
       if (createdUrl) URL.revokeObjectURL(createdUrl);
     };
-  }, [photoId, blob]);
+  }, [sourceKey, photoId, blob]);
 
-  useEffect(() => {
-    if (!isZoomed) return undefined;
-    const handleKeyDown = (e) => {
-      if (e.key === 'Escape') setIsZoomed(false);
-    };
-    document.addEventListener('keydown', handleKeyDown);
-    return () => document.removeEventListener('keydown', handleKeyDown);
-  }, [isZoomed]);
+  const status = loaded.key === sourceKey ? loaded.status : 'loading';
+  const photoUrl = loaded.key === sourceKey ? loaded.url : null;
 
   if (status === 'loading') return null;
 
@@ -108,8 +103,10 @@ export default function VoicePhotoViewer({
           className="fixed inset-0 z-50 bg-slate-950/85 backdrop-blur-sm flex items-center justify-center p-4"
         >
           <div
+            ref={lightboxRef}
+            tabIndex={-1}
             onClick={(e) => e.stopPropagation()}
-            className="relative max-w-3xl w-full bg-white rounded-2xl p-2 shadow-2xl border-2 border-ukSaffron"
+            className="relative max-w-3xl w-full bg-white rounded-2xl p-2 shadow-2xl border-2 border-ukSaffron focus:outline-none"
           >
             <button
               type="button"

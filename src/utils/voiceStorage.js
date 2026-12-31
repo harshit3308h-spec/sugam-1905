@@ -114,3 +114,24 @@ export async function getPhotoClip(id) {
 export async function deletePhotoClip(id) {
   return deleteAudioClip(id);
 }
+
+export async function clearAllMediaClips() {
+  try {
+    const db = await openVoiceDb();
+    return await new Promise((resolve, reject) => {
+      const tx = db.transaction(STORE_NAME, 'readwrite');
+      const store = tx.objectStore(STORE_NAME);
+      store.clear();
+      tx.oncomplete = () => {
+        db.close();
+        resolve({ ok: true });
+      };
+      tx.onerror = () => {
+        db.close();
+        reject(tx.error || new Error('Failed to clear media clips'));
+      };
+    });
+  } catch (err) {
+    return { ok: false, reason: err?.message || 'storage_error' };
+  }
+}
