@@ -19,6 +19,7 @@ import {
   X,
   RotateCcw,
   FileText,
+  Loader2,
 } from 'lucide-react';
 import { useApp, SESSION_KEY_FORM_DRAFT } from '../../context/AppContext';
 import {
@@ -109,6 +110,7 @@ export default function RegisterComplaintForm() {
   const [pdfAttachment, setPdfAttachment] = useState(null); // { file, name, sizeBytes }
   const [fileError, setFileError] = useState('');
   const [fileBusy, setFileBusy] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
 
   const fileInputRef = useRef(null);
   const previewUrlRef = useRef(null);
@@ -316,111 +318,138 @@ export default function RegisterComplaintForm() {
       focusErrorField('declared');
       return;
     }
+    if (submitting) return;
+    setSubmitting(true);
 
-    const newId = createSecureTicketId('', complaints);
-    const now = new Date();
-    const todayEn = now.toLocaleDateString('en-IN', {
-      day: '2-digit',
-      month: 'short',
-      year: 'numeric',
-    });
-    const todayHi = now.toLocaleDateString('hi-IN', {
-      day: '2-digit',
-      month: 'short',
-      year: 'numeric',
-    });
-
-    let photoId = null;
-    let photoSizeBytes = 0;
-    if (photoAttachment?.blob) {
-      const candidateId = `form-photo-${newId}-${Date.now()}`;
-      const saved = await savePhotoClip(candidateId, photoAttachment.blob, {
-        mimeType: photoAttachment.mimeType,
-        createdAt: now.toISOString(),
+    try {
+      const newId = createSecureTicketId('', complaints);
+      const now = new Date();
+      const todayEn = now.toLocaleDateString('en-IN', {
+        day: '2-digit',
+        month: 'short',
+        year: 'numeric',
       });
-      if (saved.ok) {
-        photoId = candidateId;
-        photoSizeBytes = photoAttachment.sizeBytes;
-      }
-    }
-
-    let pdfId = null;
-    let pdfSizeBytes = 0;
-    if (pdfAttachment?.file) {
-      const candidatePdfId = `form-pdf-${newId}-${Date.now()}`;
-      const savedPdf = await savePdfClip(candidatePdfId, pdfAttachment.file, {
-        fileName: pdfAttachment.name,
-        createdAt: now.toISOString(),
+      const todayHi = now.toLocaleDateString('hi-IN', {
+        day: '2-digit',
+        month: 'short',
+        year: 'numeric',
       });
-      if (savedPdf.ok) {
-        pdfId = candidatePdfId;
-        pdfSizeBytes = pdfAttachment.sizeBytes;
+
+      let photoId = null;
+      let photoSizeBytes = 0;
+      if (photoAttachment?.blob) {
+        const candidateId = `form-photo-${newId}-${Date.now()}`;
+        const saved = await savePhotoClip(candidateId, photoAttachment.blob, {
+          mimeType: photoAttachment.mimeType,
+          createdAt: now.toISOString(),
+        });
+        if (saved.ok) {
+          photoId = candidateId;
+          photoSizeBytes = photoAttachment.sizeBytes;
+        }
       }
-    }
 
-    const noteEn = `Grievance registered on SUGAM 1905 and queued for automatic routing to ${selectedCategory.department} (${formData.district}).`;
-    const noteHi = `शिकायत सुगम 1905 पर दर्ज कर ${selectedCategory.hindiDepartment} (${getDistrictDisplay(formData.district, true)}) को स्वचालित रूटिंग हेतु भेजा गया।`;
-    const slaDueAt = computeSlaDueAt(selectedCategory.id, now);
+      let pdfId = null;
+      let pdfSizeBytes = 0;
+      if (pdfAttachment?.file) {
+        const candidatePdfId = `form-pdf-${newId}-${Date.now()}`;
+        const savedPdf = await savePdfClip(candidatePdfId, pdfAttachment.file, {
+          fileName: pdfAttachment.name,
+          createdAt: now.toISOString(),
+        });
+        if (savedPdf.ok) {
+          pdfId = candidatePdfId;
+          pdfSizeBytes = pdfAttachment.sizeBytes;
+        }
+      }
 
-    const newRecord = {
-      id: newId,
-      source: 'web',
-      district: formData.district,
-      block: formData.block || '',
-      pincode: formData.pincode.trim(),
-      categoryId: selectedCategory.id,
-      category: selectedCategory.label,
-      department: selectedCategory.department,
-      citizenName: formData.citizenName.trim(),
-      mobile: formData.mobile.trim(),
-      email: formData.email.trim(),
-      address: formData.address.trim(),
-      subject: formData.subject.trim(),
-      description: formData.description.trim(),
-      filedDate: todayEn,
-      filedAt: now.toISOString(),
-      slaDueAt,
-      escalationLevel: 'L1',
-      stage: 1,
-      consentGrantedAt: now.toISOString(),
-      consentVersion: 'dpdp-v1',
-      officerNote: noteEn,
-      attachmentName: formData.attachmentName || null,
-      photoId,
-      photoSizeBytes,
-      pdfId,
-      pdfSizeBytes,
-      statusHistory: [
-        {
-          stage: 1,
-          status: 'Registered',
-          statusHi: 'पंजीकृत',
-          note: noteEn,
-          noteHi,
-          timestamp: now.toISOString(),
-          actor: 'Citizen Portal',
-        },
-      ],
-      hi: {
+      const noteEn = `Grievance registered on SUGAM 1905 and queued for automatic routing to ${selectedCategory.department} (${formData.district}).`;
+      const noteHi = `शिकायत सुगम 1905 पर दर्ज कर ${selectedCategory.hindiDepartment} (${getDistrictDisplay(formData.district, true)}) को स्वचालित रूटिंग हेतु भेजा गया।`;
+      const slaDueAt = computeSlaDueAt(selectedCategory.id, now);
+
+      const newRecord = {
+        id: newId,
+        source: 'web',
+        district: formData.district,
+        block: formData.block || '',
+        pincode: formData.pincode.trim(),
+        categoryId: selectedCategory.id,
+        category: selectedCategory.label,
+        department: selectedCategory.department,
+        citizenName: formData.citizenName.trim(),
+        mobile: formData.mobile.trim(),
+        email: formData.email.trim(),
+        address: formData.address.trim(),
         subject: formData.subject.trim(),
         description: formData.description.trim(),
-        filedDate: todayHi,
-        officerNote: noteHi,
-      },
-    };
+        filedDate: todayEn,
+        filedAt: now.toISOString(),
+        slaDueAt,
+        escalationLevel: 'L1',
+        stage: 1,
+        consentGrantedAt: now.toISOString(),
+        consentVersion: 'dpdp-v1',
+        officerNote: noteEn,
+        attachmentName: formData.attachmentName || null,
+        photoId,
+        photoSizeBytes,
+        pdfId,
+        pdfSizeBytes,
+        statusHistory: [
+          {
+            stage: 1,
+            status: 'Registered',
+            statusHi: 'पंजीकृत',
+            note: noteEn,
+            noteHi,
+            timestamp: now.toISOString(),
+            actor: 'Citizen Portal',
+          },
+        ],
+        hi: {
+          subject: formData.subject.trim(),
+          description: formData.description.trim(),
+          filedDate: todayHi,
+          officerNote: noteHi,
+        },
+      };
 
-    const syncRes = await addComplaint(newRecord, {
-      photoBlob: photoAttachment?.blob || null,
-      pdfFile: pdfAttachment?.file || null,
-    });
-    setSubmittedComplaint({ ...newRecord, synced: Boolean(syncRes?.synced) });
-    clearAttachment();
-    setStep(1);
-    setFormData(EMPTY_FORM);
-    try {
-      sessionStorage.removeItem(SESSION_KEY_FORM_DRAFT);
-    } catch {
-      // Ignore storage errors
+      const syncRes = await addComplaint(newRecord, {
+        photoBlob: photoAttachment?.blob || null,
+        pdfFile: pdfAttachment?.file || null,
+      });
+
+      if (syncRes?.rejected) {
+        const msg =
+          syncRes.httpStatus === 429
+            ? (isDevanagari
+                ? 'बहुत अधिक शिकायतें भेजी गईं। कृपया कुछ समय बाद पुनः प्रयास करें।'
+                : 'Too many submissions from this network. Please wait before trying again.')
+            : (isDevanagari
+                ? `सर्वर ने आवेदन अस्वीकार किया (${syncRes.reason || 'validation_error'})। कृपया विवरण और अटैचमेंट जांचें।`
+                : `Submission rejected by server (${syncRes.reason || 'validation_error'}). Please check your details and attachment.`);
+        setFormError(msg);
+        focusErrorField('subject');
+        return;
+      }
+
+      const finalRecord = syncRes?.complaint || { ...newRecord, synced: Boolean(syncRes?.synced) };
+      setSubmittedComplaint({
+        ...finalRecord,
+        synced: Boolean(syncRes?.synced),
+        mediaErrors: syncRes?.mediaErrors || [],
+        syncReason: syncRes?.reason || null,
+      });
+      clearAttachment();
+      setStep(1);
+      setFormData(EMPTY_FORM);
+      try {
+        sessionStorage.removeItem(SESSION_KEY_FORM_DRAFT);
+      } catch {
+        // Ignore storage errors
+      }
+    } finally {
+      setSubmitting(false);
     }
   };
 
@@ -493,13 +522,20 @@ export default function RegisterComplaintForm() {
                         : '✓ Synced to cloud (Supabase Mumbai ap-south-1)'}
                     </span>
                   ) : (
-                    <span className="text-slate-600">
+                    <span className="text-amber-800">
                       {isDevanagari
-                        ? 'इस ब्राउज़र में स्थानीय रूप से सहेजी गई'
-                        : 'Saved locally in this browser'}
+                        ? 'ऑफ़लाइन / स्थानीय रूप से इस ब्राउज़र में सहेजी गई'
+                        : 'Saved locally in this browser (offline / pending sync)'}
                     </span>
                   )}
                 </p>
+                {Array.isArray(submittedComplaint.mediaErrors) && submittedComplaint.mediaErrors.length > 0 && (
+                  <p role="alert" className="text-[11px] font-bold text-rose-800 mt-1">
+                    {isDevanagari
+                      ? `चेतावनी: शिकायत दर्ज हुई, पर अटैचमेंट क्लाउड पर अपलोड नहीं हो सका (${submittedComplaint.mediaErrors.join(', ')})।`
+                      : `Warning: Complaint saved, but attachment failed to upload remotely (${submittedComplaint.mediaErrors.join(', ')}).`}
+                  </p>
+                )}
               </div>
             </div>
             <button
@@ -962,10 +998,14 @@ export default function RegisterComplaintForm() {
           ) : (
             <button
               type="submit"
-              disabled={fileBusy}
+              disabled={fileBusy || submitting}
               className="inline-flex items-center gap-2 px-6 py-2.5 rounded-xl bg-ukSaffron hover:bg-ukSaffronDark text-white text-sm font-bold shadow-md disabled:opacity-60"
             >
-              <ClipboardCheck className="w-4 h-4" aria-hidden="true" />
+              {submitting ? (
+                <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />
+              ) : (
+                <ClipboardCheck className="w-4 h-4" aria-hidden="true" />
+              )}
               <span>{t.grievance.submitBtn}</span>
             </button>
           )}

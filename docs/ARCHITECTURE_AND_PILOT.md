@@ -93,9 +93,9 @@ Hosting alone does not answer phones. Using the same illustrative **30,000 voice
 
 ---
 
-## 5. Stage 2 Roadmap (Heavy Lifting — Intentionally Deferred Until After Frontend Hardening)
-1. **Backend & Cross-Device Sync:** Implement `src/services/apiAdapter.js` (OpenAPI spec) connecting to existing `cmhelpline.uk.gov.in` / Apuni Sarkar APIs so `#voice` phone → `#care` laptop syncs live, with server-side RBAC, rate limits, and offline PWA background sync queue.
-2. **Government DPI Auth & Verification:** Replace the demo Officer passcode (`1905-DEMO`) with **MeriPehchaan / JanParichay SSO**, OTP verification, **DigiLocker** e-Certificates, and live **WhatsApp Business Cloud API** webhook.
+## 5. Stage 2 Roadmap (Remaining Government / AI Integrations)
+1. **Live Government Portal Sync:** Connect `src/services/apiAdapter.js` (currently backed by **Supabase Mumbai `ap-south-1`** PostgreSQL, Auth, RLS, private Storage, and Edge Functions `submit-complaint` / `track-complaint`) to existing `cmhelpline.uk.gov.in` / Apuni Sarkar APIs with offline PWA background sync queue.
+2. **Government DPI Auth & Verification:** Replace email/password Officer Auth and local-only Citizen session with **MeriPehchaan / JanParichay SSO**, SMS OTP verification, **DigiLocker** e-Certificates (replacing the sample `public.certificates` table), and live **WhatsApp Business Cloud API** webhook.
 3. **UIDAI-Safe OCR:** Scan **non-Aadhaar operational bills/slips** (UPCL Consumer ID, Jal Sansthan bill, Parivar Register, Apuni Sarkar slip, Ration Card) using `Tesseract.js` or self-hosted `PaddleOCR`; auto-redact Aadhaar digits client-side if uploaded accidentally.
 4. **BHASHINI ASR / TTS & *Bhashadaan* Flywheel:** Transcribe `#voice` clips into searchable officer summaries via **Digital India BHASHINI ASR**; serve cached **BHASHINI TTS** MP3 prompts offline; add opt-in officer transcript corrections exported in **Bhashadaan-compatible** format for Garhwali, Kumaoni, and Jaunsari.
 5. **AI Auto-Triage, Clustering & RAG Assistant:** Auto-suggest department/block/urgency from transcripts + photos, cluster duplicate village complaints via `pgvector` into master `"Whole Village"` tickets, and ground a 5-language RAG assistant on `services.js` checklists behind a PII-redacting proxy with human-in-the-loop confidence gates and opt-in AI consent.

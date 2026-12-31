@@ -359,7 +359,11 @@ export default function LoginModal({ defaultRole = 'citizen', onClose }) {
             ? (isDevanagari
                 ? 'अधिकारी खाते Supabase Auth द्वारा सुरक्षित रूप से सत्यापित होते हैं और विभाग/जिला सीमा डेटाबेस स्तर (RLS) पर लागू होती है।'
                 : 'Officer accounts authenticate via Supabase Auth JWT, and department/district scope is enforced server-side in PostgreSQL RLS.')
-            : t.loginModal.demoNote}
+            : loginRole === 'citizen' && isSupabaseConfigured
+              ? (isDevanagari
+                  ? 'नागरिक साइन-इन केवल स्थानीय ब्राउज़र सत्र है (SMS OTP / MeriPehchaan गेटवे लंबित है)। शिकायत दर्ज करने और ट्रैक करने के लिए लॉगिन आवश्यक नहीं है।'
+                  : 'Citizen sign-in is a local browser session only (SMS OTP / MeriPehchaan SSO gateway onboarding pending). No login is required to file or track complaints.')
+              : t.loginModal.demoNote}
         </div>
 
         <button

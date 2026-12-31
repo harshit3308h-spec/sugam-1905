@@ -1,0 +1,7 @@
+project_id = "kenluygtctfcuvmxgqsk"
+
+[functions.track-complaint]
+verify_jwt = false
+
+[functions.submit-complaint]
+verify_jwt = false

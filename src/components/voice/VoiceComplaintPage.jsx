@@ -55,6 +55,7 @@ export default function VoiceComplaintPage() {
   const [autoSpeak, setAutoSpeak] = useState(false);
   const [submittedRecord, setSubmittedRecord] = useState(null);
   const [storageFallback, setStorageFallback] = useState(false);
+  const [submitError, setSubmitError] = useState('');
   const [voiceHint, setVoiceHint] = useState('');
   const lastSpokenRef = useRef({ text: '', active: false });
 
@@ -225,11 +226,30 @@ export default function VoiceComplaintPage() {
       },
     };
 
+    setSubmitError('');
     const syncRes = await addComplaint(record, {
       audioBlob: blob,
       photoBlob: photo?.blob || null,
     });
-    setSubmittedRecord({ ...record, synced: Boolean(syncRes?.synced) });
+    if (syncRes?.rejected) {
+      const msg =
+        syncRes.httpStatus === 429
+          ? (lang === 'en'
+              ? 'Too many submissions from this network. Please wait before trying again.'
+              : 'बहुत अधिक शिकायतें भेजी गईं। कृपया कुछ समय बाद पुनः प्रयास करें।')
+          : (lang === 'en'
+              ? `Could not submit voice complaint (${syncRes.reason || 'validation_error'}). Please re-record and try again.`
+              : `आवाज़ शिकायत सर्वर द्वारा अस्वीकृत (${syncRes.reason || 'validation_error'})। कृपया पुनः रिकॉर्ड करें।`);
+      setSubmitError(msg);
+      return;
+    }
+    const finalRecord = syncRes?.complaint || { ...record, synced: Boolean(syncRes?.synced) };
+    setSubmittedRecord({
+      ...finalRecord,
+      synced: Boolean(syncRes?.synced),
+      mediaErrors: syncRes?.mediaErrors || [],
+      syncReason: syncRes?.reason || null,
+    });
     // Clear phone number immediately for shared village/kiosk phone privacy
     setPhone('');
     setDeptId(null);
@@ -241,6 +261,7 @@ export default function VoiceComplaintPage() {
     stopSpeech();
     setSubmittedRecord(null);
     setStorageFallback(false);
+    setSubmitError('');
     setPhone('');
     setDeptId(null);
     setStep(1);
@@ -435,6 +456,14 @@ export default function VoiceComplaintPage() {
             className="rounded-xl bg-sky-50 border border-sky-300 px-3 py-2 text-[11px] font-semibold text-sky-950"
           >
             {voiceHint}
+          </p>
+        )}
+        {submitError && (
+          <p
+            role="alert"
+            className="rounded-xl bg-rose-50 border-2 border-rose-700 px-4 py-3 text-sm font-bold text-rose-900"
+          >
+            {submitError}
           </p>
         )}
         {/* Visual 3-Step Indicator (hidden on final confirmation) */}

@@ -60,7 +60,12 @@ export default function ModalContainer() {
           <ManualModal activeTab={activeModal.tab || 'manual'} onClose={closeModal} />
         )}
         {activeModal.type === 'survey' && (
-          <SurveyModal complaintId={activeModal.complaintId} onClose={closeModal} />
+          <SurveyModal
+            complaintId={activeModal.complaintId}
+            verifiedLast4={activeModal.verifiedLast4 || ''}
+            isDemoSample={Boolean(activeModal.isDemoSample)}
+            onClose={closeModal}
+          />
         )}
         {activeModal.type === 'info' && (
           <InfoPageModal page={activeModal.page} onClose={closeModal} />

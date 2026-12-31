@@ -57,13 +57,20 @@ export default function VoiceConfirmation({
                   : '✓ क्लाउड (मुंबई ap-south-1) पर सुरक्षित सेव हो गई'}
               </span>
             ) : (
-              <span className="text-slate-600">
+              <span className="text-amber-800">
                 {submittedRecord.voiceLang === 'en'
-                  ? 'Saved locally in this browser'
-                  : 'इस ब्राउज़र में स्थानीय रूप से सेव हो गई'}
+                  ? 'Saved locally in this browser (offline / pending sync)'
+                  : 'इस ब्राउज़र में स्थानीय रूप से सेव हो गई (ऑफ़लाइन / सिंक बाकी)'}
               </span>
             )}
           </p>
+          {Array.isArray(submittedRecord.mediaErrors) && submittedRecord.mediaErrors.length > 0 && (
+            <p role="alert" className="text-xs font-bold text-rose-800 bg-rose-50 border border-rose-400 rounded-xl px-3 py-2">
+              {submittedRecord.voiceLang === 'en'
+                ? `Warning: Ticket saved, but media failed to upload remotely (${submittedRecord.mediaErrors.join(', ')}).`
+                : `चेतावनी: शिकायत दर्ज हुई, पर ऑडियो/फ़ोटो क्लाउड पर अपलोड नहीं हो सका (${submittedRecord.mediaErrors.join(', ')})।`}
+            </p>
+          )}
         </div>
 
         {/* Sunrise Morning Callback Promise Card */}

@@ -43,6 +43,7 @@ export default function TrackComplaintPanel() {
     trackedId,
     setTrackedId,
     reopenComplaint,
+    applyRemoteComplaintUpdate,
     setActiveModal,
   } = useApp();
   const vt = VOICE_TRANSLATIONS[lang] || VOICE_TRANSLATIONS.en;
@@ -56,6 +57,7 @@ export default function TrackComplaintPanel() {
 
   const [reopenOpen, setReopenOpen] = useState(false);
   const [reopenReason, setReopenReason] = useState('');
+  const [reopenError, setReopenError] = useState('');
   const [prevTrackedId, setPrevTrackedId] = useState(trackedId);
 
   // Sync local input & transient UI state when another button selects a different complaint
@@ -65,6 +67,7 @@ export default function TrackComplaintPanel() {
     setVerifyError('');
     setReopenOpen(false);
     setReopenReason('');
+    setReopenError('');
     if (remoteState.id !== trackedId) {
       setRemoteState({ id: '', status: 'idle', complaint: null });
     }
@@ -141,7 +144,16 @@ export default function TrackComplaintPanel() {
     remoteState.id.toLowerCase() === trackedId.toLowerCase() &&
     remoteState.status === 'ok' &&
     remoteState.complaint;
-  const activeComplaint = usingRemoteMatch ? remoteState.complaint : localMatch;
+  const isRemoteNotFound =
+    isSupabaseConfigured &&
+    remoteState.id.toLowerCase() === trackedId.toLowerCase() &&
+    remoteState.status === 'not_found' &&
+    !(localMatch && localMatch.synced === false);
+  const activeComplaint = usingRemoteMatch
+    ? remoteState.complaint
+    : isRemoteNotFound
+      ? null
+      : localMatch;
 
   const isRemoteLocked =
     isSupabaseConfigured &&
@@ -364,16 +376,43 @@ export default function TrackComplaintPanel() {
 
         const handleReopenSubmit = async (e) => {
           e.preventDefault();
-          if (usingRemoteMatch && !activeComplaint.isDemoSample && last4Input.trim().length === 4) {
+          setReopenError('');
+          if (isSupabaseConfigured && !activeComplaint.isDemoSample && (usingRemoteMatch || activeComplaint.synced)) {
+            if (last4Input.trim().length !== 4) {
+              setReopenError(t.grievanceExtra.verifyGateError);
+              return;
+            }
             setReopenBusy(true);
             try {
               const res = await reopenComplaintRemote(activeComplaint.id, last4Input.trim(), reopenReason);
               if (res.status === 'ok' && res.complaint) {
                 setRemoteState({ id: activeComplaint.id, status: 'ok', complaint: res.complaint });
+                applyRemoteComplaintUpdate(res.complaint);
+                setReopenOpen(false);
+                setReopenReason('');
+                return;
               }
+              setReopenError(
+                res.status === 'locked'
+                  ? (isDevanagari
+                      ? 'बहुत अधिक गलत प्रयास। कृपया 15 मिनट बाद पुनः प्रयास करें।'
+                      : 'Too many wrong attempts. Temporarily locked for 15 minutes.')
+                  : (isDevanagari
+                      ? `सर्वर पर शिकायत पुनः नहीं खोली जा सकी (${res.error || res.status || 'error'})।`
+                      : `Could not re-open complaint on server (${res.error || res.status || 'error'}).`)
+              );
+              return;
             } finally {
               setReopenBusy(false);
             }
+          }
+          if (isSupabaseConfigured && activeComplaint.isDemoSample) {
+            setReopenError(
+              isDevanagari
+                ? 'सैंपल डेमो शिकायतें पुनः नहीं खोली जा सकतीं।'
+                : 'Sample demo complaints cannot be re-opened on the server.'
+            );
+            return;
           }
           reopenComplaint(activeComplaint.id, reopenReason);
           setReopenOpen(false);
@@ -648,7 +687,12 @@ export default function TrackComplaintPanel() {
                   <button
                     type="button"
                     onClick={() =>
-                      setActiveModal({ type: 'survey', complaintId: activeComplaint.id })
+                      setActiveModal({
+                        type: 'survey',
+                        complaintId: activeComplaint.id,
+                        verifiedLast4: last4Input.trim(),
+                        isDemoSample: Boolean(activeComplaint.isDemoSample),
+                      })
                     }
                     className="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-lg bg-ukSaffron hover:bg-ukSaffronDark text-white text-xs font-bold"
                   >
@@ -657,6 +701,12 @@ export default function TrackComplaintPanel() {
                   </button>
                 </div>
               </div>
+
+              {reopenError && (
+                <p role="alert" className="text-xs font-bold text-rose-800 bg-rose-50 border border-rose-300 px-3 py-2 rounded-lg">
+                  {reopenError}
+                </p>
+              )}
 
               {reopenOpen && (
                 <form onSubmit={handleReopenSubmit} className="pt-2 border-t border-orange-200 space-y-2">

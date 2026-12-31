@@ -3,10 +3,12 @@
 
 import React, { useEffect, useState } from 'react';
 import QRCode from 'qrcode';
-import { X, ShieldCheck, CheckCircle2, Download, Printer, AlertCircle } from 'lucide-react';
+import { X, ShieldCheck, CheckCircle2, Download, Printer, AlertCircle, Loader2 } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import { SAMPLE_CERTIFICATES } from '../../data/certificates';
 import { buildCertificateVerifyUrl } from '../../utils/shareLink';
+import { isSupabaseConfigured } from '../../services/supabaseClient';
+import { verifyCertificateRemote } from '../../services/apiAdapter';
 import UttarakhandEmblem from '../common/UttarakhandEmblem';
 
 const DEFAULT_CERT_ID = 'UK-CERT-2026-7741';
@@ -21,6 +23,7 @@ export default function CertificateModal({ initialTab = 'verify', initialCertId 
     SAMPLE_CERTIFICATES[normalizedInitialId] ? '' : t.certificateModal.notFound
   );
   const [downloadedId, setDownloadedId] = useState('');
+  const [verifying, setVerifying] = useState(false);
   const [qrDataUrl, setQrDataUrl] = useState('');
 
   useEffect(() => {
@@ -83,11 +86,41 @@ export default function CertificateModal({ initialTab = 'verify', initialCertId 
     window.print();
   };
 
-  const handleVerifyCert = (e) => {
-    e.preventDefault();
+  const lookupCertificate = async (rawKey) => {
+    const key = String(rawKey || '').trim().toUpperCase();
     setCertError('');
     setDownloadedId('');
-    const key = certInput.trim().toUpperCase();
+    if (!key) return;
+
+    if (isSupabaseConfigured) {
+      setVerifying(true);
+      try {
+        const res = await verifyCertificateRemote(key);
+        if (res.status === 'ok' && res.certificate) {
+          setVerifiedCert(res.certificate);
+          return;
+        }
+        if (res.status === 'not_found') {
+          setVerifiedCert(null);
+          setQrDataUrl('');
+          setCertError(t.certificateModal.notFound);
+          return;
+        }
+        if (res.status === 'rate_limited') {
+          setVerifiedCert(null);
+          setQrDataUrl('');
+          setCertError(
+            isDevanagari
+              ? 'बहुत अधिक जांच प्रयास। कृपया एक मिनट बाद पुनः प्रयास करें।'
+              : 'Too many verification checks. Please wait a minute and try again.'
+          );
+          return;
+        }
+      } finally {
+        setVerifying(false);
+      }
+    }
+
     if (SAMPLE_CERTIFICATES[key]) {
       setVerifiedCert(SAMPLE_CERTIFICATES[key]);
     } else {
@@ -95,6 +128,11 @@ export default function CertificateModal({ initialTab = 'verify', initialCertId 
       setQrDataUrl('');
       setCertError(t.certificateModal.notFound);
     }
+  };
+
+  const handleVerifyCert = (e) => {
+    e.preventDefault();
+    lookupCertificate(certInput);
   };
 
   const isDownloadMode = activeTab === 'download';
@@ -179,9 +217,11 @@ export default function CertificateModal({ initialTab = 'verify', initialCertId 
           />
           <button
             type="submit"
-            className="px-5 py-2.5 rounded-xl bg-ukEmerald hover:bg-emerald-800 text-white text-sm font-bold shrink-0"
+            disabled={verifying}
+            className="inline-flex items-center justify-center gap-1.5 px-5 py-2.5 rounded-xl bg-ukEmerald hover:bg-emerald-800 text-white text-sm font-bold shrink-0 disabled:opacity-60"
           >
-            {isDownloadMode ? t.certificateModal.btnFetch : t.certificateModal.btnVerify}
+            {verifying && <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />}
+            <span>{isDownloadMode ? t.certificateModal.btnFetch : t.certificateModal.btnVerify}</span>
           </button>
         </form>
 
@@ -197,9 +237,7 @@ export default function CertificateModal({ initialTab = 'verify', initialCertId 
                 aria-pressed={isSelected}
                 onClick={() => {
                   setCertInput(id);
-                  setVerifiedCert(SAMPLE_CERTIFICATES[id]);
-                  setCertError('');
-                  setDownloadedId('');
+                  lookupCertificate(id);
                 }}
                 className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full font-mono font-bold border ${
                   isSelected

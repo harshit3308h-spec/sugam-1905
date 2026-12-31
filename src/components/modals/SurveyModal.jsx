@@ -1,33 +1,111 @@
-// 1–5 star citizen satisfaction survey popup (saves entries to localStorage via AppContext).
+// 1–5 star citizen satisfaction survey popup:
+// Persists to Supabase via rate-limited Edge Function when configured (with offline fallback)
+// and verifies remote re-open/escalation on 1–2★ ratings instead of silently mutating local state.
 
 import React, { useState } from 'react';
-import { X, CheckCircle2, Star, RotateCcw } from 'lucide-react';
+import { X, CheckCircle2, Star, RotateCcw, Loader2, AlertCircle } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
+import { isSupabaseConfigured } from '../../services/supabaseClient';
+import { reopenComplaintRemote } from '../../services/apiAdapter';
 
-export default function SurveyModal({ complaintId, onClose }) {
-  const { t, addSurvey, complaints, reopenComplaint } = useApp();
+export default function SurveyModal({
+  complaintId,
+  verifiedLast4 = '',
+  isDemoSample = false,
+  onClose,
+}) {
+  const { t, isDevanagari, addSurvey, complaints, reopenComplaint, applyRemoteComplaintUpdate } = useApp();
   const [rating, setRating] = useState(5);
   const [surveyComment, setSurveyComment] = useState('');
+  const [submittedComment, setSubmittedComment] = useState('');
+  const [submitting, setSubmitting] = useState(false);
   const [surveySubmitted, setSurveySubmitted] = useState(false);
+  const [surveySynced, setSurveySynced] = useState(false);
+  const [surveyError, setSurveyError] = useState('');
+  const [last4Input, setLast4Input] = useState(verifiedLast4);
+  const [reopenBusy, setReopenBusy] = useState(false);
+  const [reopenError, setReopenError] = useState('');
   const [reopenedNow, setReopenedNow] = useState(false);
 
   const matchedComplaint = complaintId
     ? complaints.find((c) => c.id === complaintId)
     : null;
+  const effectiveIsSample = isDemoSample || Boolean(matchedComplaint?.isDemoSample);
   const canOfferReopen = Boolean(
-    surveySubmitted && rating <= 2 && matchedComplaint?.stage === 4 && !reopenedNow
+    surveySubmitted &&
+      rating <= 2 &&
+      matchedComplaint?.stage === 4 &&
+      !reopenedNow &&
+      !(isSupabaseConfigured && effectiveIsSample)
   );
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
-    addSurvey({
-      complaintId: complaintId || 'PORTAL-GENERAL',
-      rating,
-      comment: surveyComment.trim(),
-      date: new Date().toISOString(),
-    });
-    setSurveySubmitted(true);
-    setSurveyComment('');
+    if (submitting) return;
+    setSurveyError('');
+    setSubmitting(true);
+    const cleanComment = surveyComment.trim();
+    try {
+      const res = await addSurvey({
+        complaintId: complaintId || 'PORTAL-GENERAL',
+        rating,
+        comment: cleanComment,
+        date: new Date().toISOString(),
+      });
+      if (res?.rejected) {
+        setSurveyError(
+          res.reason === 'rate_limited'
+            ? (isDevanagari
+                ? 'बहुत अधिक प्रतिक्रियाएं भेजी गईं। कृपया बाद में पुनः प्रयास करें।'
+                : 'Too many feedback submissions. Please try again later.')
+            : (isDevanagari
+                ? `सर्वर ने प्रतिक्रिया अस्वीकार की (${res.reason || 'error'})।`
+                : `Could not submit feedback (${res.reason || 'error'}).`)
+        );
+        return;
+      }
+      setSubmittedComment(cleanComment);
+      setSurveySynced(Boolean(res?.synced));
+      setSurveySubmitted(true);
+      setSurveyComment('');
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handleReopenFromSurvey = async () => {
+    setReopenError('');
+    const reason = submittedComment || 'Citizen rated resolution 1–2 stars.';
+    if (isSupabaseConfigured && matchedComplaint?.synced && !effectiveIsSample) {
+      const digits = last4Input.replace(/\D/g, '').slice(0, 4);
+      if (digits.length !== 4) {
+        setReopenError(
+          isDevanagari
+            ? 'कृपया सत्यापन हेतु मोबाइल नंबर के अंतिम 4 अंक दर्ज करें।'
+            : 'Please enter the last 4 digits of your registered mobile to re-open.'
+        );
+        return;
+      }
+      setReopenBusy(true);
+      try {
+        const res = await reopenComplaintRemote(complaintId, digits, reason);
+        if (res.status === 'ok' && res.complaint) {
+          applyRemoteComplaintUpdate(res.complaint);
+          setReopenedNow(true);
+          return;
+        }
+        setReopenError(
+          isDevanagari
+            ? `सर्वर पर शिकायत पुनः नहीं खोली जा सकी (${res.error || res.status || 'error'})।`
+            : `Could not re-open complaint on server (${res.error || res.status || 'error'}).`
+        );
+      } finally {
+        setReopenBusy(false);
+      }
+      return;
+    }
+    reopenComplaint(complaintId, reason);
+    setReopenedNow(true);
   };
 
   return (
@@ -52,18 +130,44 @@ export default function SurveyModal({ complaintId, onClose }) {
             <p className="text-sm text-slate-600">
               {t.surveyModal.recordedPrefix} {rating}{t.surveyModal.recordedSuffix}
             </p>
+            {isSupabaseConfigured && (
+              <p className={`text-xs font-bold ${surveySynced ? 'text-ukEmerald' : 'text-amber-800'}`}>
+                {surveySynced
+                  ? (isDevanagari ? '✓ क्लाउड पर सहेजी गई' : '✓ Saved to cloud database')
+                  : (isDevanagari ? 'ऑफ़लाइन — स्थानीय रूप से सहेजी गई' : 'Offline — saved locally in this browser')}
+              </p>
+            )}
             {canOfferReopen && (
               <div className="rounded-xl bg-amber-50 border border-amber-400 p-3 space-y-2 text-xs text-amber-950">
                 <p className="font-bold">{t.grievanceExtra.surveyReopenHint}</p>
+                {isSupabaseConfigured && matchedComplaint?.synced && !verifiedLast4 && (
+                  <input
+                    type="text"
+                    inputMode="numeric"
+                    maxLength={4}
+                    aria-label={t.grievanceExtra.verifyLast4Label}
+                    value={last4Input}
+                    onChange={(e) => setLast4Input(e.target.value.replace(/\D/g, '').slice(0, 4))}
+                    placeholder={t.grievanceExtra.verifyLast4Placeholder}
+                    className="w-40 mx-auto block rounded-lg border border-amber-600 bg-white px-3 py-1.5 text-center font-mono text-xs text-ukNavy"
+                  />
+                )}
+                {reopenError && (
+                  <p role="alert" className="font-bold text-rose-800">
+                    {reopenError}
+                  </p>
+                )}
                 <button
                   type="button"
-                  onClick={() => {
-                    reopenComplaint(complaintId, surveyComment.trim() || 'Citizen rated resolution 1–2 stars.');
-                    setReopenedNow(true);
-                  }}
-                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-ukSaffron hover:bg-ukSaffronDark text-white font-bold"
+                  disabled={reopenBusy}
+                  onClick={handleReopenFromSurvey}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-ukSaffron hover:bg-ukSaffronDark text-white font-bold disabled:opacity-60"
                 >
-                  <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
+                  {reopenBusy ? (
+                    <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden="true" />
+                  ) : (
+                    <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
+                  )}
                   <span>{t.grievanceExtra.reopenBtn}</span>
                 </button>
               </div>
@@ -87,6 +191,15 @@ export default function SurveyModal({ complaintId, onClose }) {
               {t.surveyModal.promptPrefix}
               {complaintId ? ` (${t.surveyModal.promptFor} ${complaintId})` : ''}?
             </p>
+            {surveyError && (
+              <div
+                role="alert"
+                className="p-3 rounded-lg bg-rose-50 border border-rose-400 text-rose-900 text-xs font-bold flex items-start gap-2"
+              >
+                <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-rose-700" aria-hidden="true" />
+                <span>{surveyError}</span>
+              </div>
+            )}
             <div className="space-y-2">
               <div
                 role="radiogroup"
@@ -133,11 +246,15 @@ export default function SurveyModal({ complaintId, onClose }) {
             </div>
             <button
               type="submit"
-              className="w-full py-3 rounded-xl bg-ukSaffron hover:bg-ukSaffronDark text-white font-bold text-sm"
+              disabled={submitting}
+              className="w-full inline-flex items-center justify-center gap-2 py-3 rounded-xl bg-ukSaffron hover:bg-ukSaffronDark text-white font-bold text-sm disabled:opacity-60"
             >
-              {t.surveyModal.submitPrefix ? `${t.surveyModal.submitPrefix} ` : ''}
-              {rating}
-              {t.surveyModal.submitSuffix}
+              {submitting && <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />}
+              <span>
+                {t.surveyModal.submitPrefix ? `${t.surveyModal.submitPrefix} ` : ''}
+                {rating}
+                {t.surveyModal.submitSuffix}
+              </span>
             </button>
           </form>
         )}

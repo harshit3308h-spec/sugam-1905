@@ -1,5 +1,6 @@
-// Shared app state: language, accessibility settings, search/filter, complaints, surveys, demo session,
+// Shared app state: language, accessibility settings, search/filter, complaints, surveys, session,
 // active page, hash routes (#home, #portals, #voice?lang=XX, #care, #cert?id=...), and active modal.
+// Privacy rule: Supabase-authenticated officer PII stays strictly in memory and is purged on sign-out.
 
 import React, { createContext, useContext, useState, useEffect, useRef, useCallback } from 'react';
 import { TRANSLATIONS } from '../data/translations';
@@ -12,7 +13,9 @@ import { isSupabaseConfigured } from '../services/supabaseClient';
 import {
   submitComplaintRemote,
   submitSurveyRemote,
+  fetchPublicSamplesRemote,
   getCurrentOfficerSession,
+  subscribeToOfficerAuthChanges,
   signOutOfficerRemote,
   fetchOfficerComplaintsRemote,
   fetchOfficerSurveysRemote,
@@ -53,6 +56,45 @@ function isDemoDismissed() {
   } catch {
     return false;
   }
+}
+
+function buildPublicDefaults(dismissed = isDemoDismissed()) {
+  return dismissed
+    ? [...INITIAL_COMPLAINTS]
+    : [...INITIAL_VOICE_DEMO_COMPLAINTS, ...INITIAL_COMPLAINTS];
+}
+
+function readPublicLocalComplaints() {
+  const dismissed = isDemoDismissed();
+  try {
+    const saved = localStorage.getItem(STORAGE_KEY_COMPLAINTS);
+    if (saved) {
+      const parsed = JSON.parse(saved);
+      if (Array.isArray(parsed) && parsed.length > 0) {
+        if (dismissed) {
+          return parsed.filter((c) => !c.isDemoSample);
+        }
+        const hasAnyDemo = parsed.some((c) => c.isDemoSample);
+        return hasAnyDemo ? parsed : [...INITIAL_VOICE_DEMO_COMPLAINTS, ...parsed];
+      }
+    }
+  } catch {
+    // Fallback to initial sample complaints
+  }
+  return buildPublicDefaults(dismissed);
+}
+
+function readPublicLocalSurveys() {
+  try {
+    const saved = localStorage.getItem(STORAGE_KEY_SURVEYS);
+    if (saved) {
+      const parsed = JSON.parse(saved);
+      if (Array.isArray(parsed)) return parsed;
+    }
+  } catch {
+    // Ignore storage errors
+  }
+  return [];
 }
 
 function readInitialUser() {
@@ -116,6 +158,12 @@ export function AppProvider({ children }) {
   const [officerSyncError, setOfficerSyncError] = useState('');
   const [backendMode] = useState(isSupabaseConfigured ? 'supabase' : 'local');
   const pendingScrollRef = useRef(null);
+  const userRef = useRef(user);
+
+  // Keep userRef synchronized for async auth callbacks.
+  useEffect(() => {
+    userRef.current = user;
+  }, [user]);
 
   // Active modal object (or null when closed). See ModalContainer.jsx for supported `type` values.
   const [activeModal, setActiveModal] = useState(() =>
@@ -124,60 +172,39 @@ export function AppProvider({ children }) {
       : null
   );
 
-  // Persistent complaints in localStorage (merges clearly labeled sample voice demos once unless dismissed)
-  const [complaints, setComplaints] = useState(() => {
-    const dismissed = isDemoDismissed();
-    try {
-      const saved = localStorage.getItem(STORAGE_KEY_COMPLAINTS);
-      if (saved) {
-        const parsed = JSON.parse(saved);
-        if (Array.isArray(parsed) && parsed.length > 0) {
-          if (dismissed) {
-            return parsed.filter((c) => !c.isDemoSample);
-          }
-          const hasAnyDemo = parsed.some((c) => c.isDemoSample);
-          return hasAnyDemo ? parsed : [...INITIAL_VOICE_DEMO_COMPLAINTS, ...parsed];
+  // Citizen/public complaints live in localStorage; Supabase officer-fetched complaints stay memory-only.
+  const [complaints, setComplaints] = useState(readPublicLocalComplaints);
+  const [surveys, setSurveys] = useState(readPublicLocalSurveys);
+
+  const purgeOfficerSessionData = useCallback(() => {
+    setOfficerSyncError('');
+    setOfficerLoading(false);
+    setComplaints(readPublicLocalComplaints());
+    setSurveys(readPublicLocalSurveys());
+  }, []);
+
+  const setUser = useCallback(
+    (nextUser) => {
+      const wasSupabaseOfficer = userRef.current?.authMode === 'supabase';
+      if (nextUser === null && wasSupabaseOfficer) {
+        signOutOfficerRemote();
+        purgeOfficerSessionData();
+      }
+      userRef.current = nextUser;
+      setUserState(nextUser);
+      try {
+        // Never cache Supabase-authenticated officer privilege in sessionStorage; Supabase manages JWT securely.
+        if (nextUser && nextUser.authMode !== 'supabase') {
+          sessionStorage.setItem(SESSION_KEY_USER, JSON.stringify(nextUser));
+        } else {
+          sessionStorage.removeItem(SESSION_KEY_USER);
         }
+      } catch {
+        // Ignore storage errors
       }
-    } catch {
-      // Fallback to initial sample complaints
-    }
-    return dismissed
-      ? INITIAL_COMPLAINTS
-      : [...INITIAL_VOICE_DEMO_COMPLAINTS, ...INITIAL_COMPLAINTS];
-  });
-
-  // Persistent surveys in localStorage
-  const [surveys, setSurveys] = useState(() => {
-    try {
-      const saved = localStorage.getItem(STORAGE_KEY_SURVEYS);
-      if (saved) {
-        const parsed = JSON.parse(saved);
-        if (Array.isArray(parsed)) return parsed;
-      }
-    } catch {
-      // Ignore storage errors
-    }
-    return [];
-  });
-
-  const setUser = (nextUser) => {
-    if (nextUser === null && user?.authMode === 'supabase') {
-      signOutOfficerRemote();
-      setOfficerSyncError('');
-    }
-    setUserState(nextUser);
-    try {
-      // Never cache Supabase-authenticated officer privilege in sessionStorage; Supabase manages JWT securely.
-      if (nextUser && nextUser.authMode !== 'supabase') {
-        sessionStorage.setItem(SESSION_KEY_USER, JSON.stringify(nextUser));
-      } else {
-        sessionStorage.removeItem(SESSION_KEY_USER);
-      }
-    } catch {
-      // Ignore storage errors
-    }
-  };
+    },
+    [purgeOfficerSessionData]
+  );
 
   const refreshOfficerData = useCallback(async () => {
     if (!isSupabaseConfigured) return { ok: false, reason: 'not_configured' };
@@ -195,26 +222,54 @@ export function AppProvider({ children }) {
       }
       if (sRes.ok) {
         setSurveys(sRes.rows);
+      } else if (cRes.ok) {
+        setOfficerSyncError(sRes.reason || 'Could not load citizen ratings from server.');
       }
-      return { ok: cRes.ok };
+      return { ok: cRes.ok && sRes.ok };
     } finally {
       setOfficerLoading(false);
     }
   }, []);
 
-  // Hydrate real Supabase Officer session on page load when configured
+  // Hydrate real Supabase Officer session & subscribe to session expiry/sign-out events
   useEffect(() => {
     if (!isSupabaseConfigured) return undefined;
     let active = true;
+
     getCurrentOfficerSession().then((officer) => {
-      if (!active || !officer) return;
-      setUserState(officer);
-      refreshOfficerData();
+      if (!active) return;
+      if (officer) {
+        userRef.current = officer;
+        setUserState(officer);
+        refreshOfficerData();
+      } else {
+        // Fetch sanitized public sample demo complaints from the live backend (masked phones).
+        fetchPublicSamplesRemote().then((remoteSamples) => {
+          if (!active || !remoteSamples || userRef.current?.authMode === 'supabase') return;
+          const dismissed = isDemoDismissed();
+          const filteredSamples = dismissed
+            ? remoteSamples.filter((s) => !s.isDemoSample)
+            : remoteSamples;
+          setComplaints((prev) => {
+            const nonDemoLocal = prev.filter((c) => !c.isDemoSample);
+            return [...filteredSamples, ...nonDemoLocal];
+          });
+        });
+      }
     });
+
+    const unsubscribe = subscribeToOfficerAuthChanges(() => {
+      if (!active || userRef.current?.authMode !== 'supabase') return;
+      userRef.current = null;
+      setUserState(null);
+      purgeOfficerSessionData();
+    });
+
     return () => {
       active = false;
+      unsubscribe();
     };
-  }, [refreshOfficerData]);
+  }, [refreshOfficerData, purgeOfficerSessionData]);
 
   // Sync <html lang="..."> when switching languages
   useEffect(() => {
@@ -239,23 +294,25 @@ export function AppProvider({ children }) {
     else root.style.fontSize = '16px';
   }, [fontScale]);
 
-  // Persist complaints
+  // Persist ONLY non-officer-Supabase complaints so unmasked citizen PII fetched by officers
+  // is never dumped into localStorage on shared office computers.
   useEffect(() => {
+    if (user?.authMode === 'supabase') return;
     try {
       localStorage.setItem(STORAGE_KEY_COMPLAINTS, JSON.stringify(complaints));
     } catch {
       // Ignore quota errors
     }
-  }, [complaints]);
+  }, [complaints, user?.authMode]);
 
-  // Persist surveys
   useEffect(() => {
+    if (user?.authMode === 'supabase') return;
     try {
       localStorage.setItem(STORAGE_KEY_SURVEYS, JSON.stringify(surveys));
     } catch {
       // Ignore quota errors
     }
-  }, [surveys]);
+  }, [surveys, user?.authMode]);
 
   // Stop speech synthesis whenever leaving the voice complaint page or switching modal
   useEffect(() => {
@@ -263,28 +320,75 @@ export function AppProvider({ children }) {
   }, [activePage, activeModal]);
 
   const addComplaint = async (newComplaint, media = null) => {
-    setComplaints((prev) => [newComplaint, ...prev]);
-    setTrackedId(newComplaint.id);
-
     if (!isSupabaseConfigured) {
-      return { ok: true, synced: false, mode: 'local' };
+      setComplaints((prev) => [newComplaint, ...prev]);
+      setTrackedId(newComplaint.id);
+      return { ok: true, synced: false, mode: 'local', id: newComplaint.id, complaint: newComplaint, mediaErrors: [] };
     }
 
     const remote = await submitComplaintRemote(newComplaint, media || {});
     if (remote.ok) {
-      setComplaints((prev) =>
-        prev.map((c) =>
-          c.id === newComplaint.id
-            ? { ...c, ...remote.mediaPaths, synced: true }
-            : c
-        )
-      );
-      return { ok: true, synced: true, mode: 'supabase' };
+      const canonicalId = remote.id || newComplaint.id;
+      const merged = {
+        ...newComplaint,
+        ...(remote.complaint || {}),
+        ...remote.mediaPaths,
+        id: canonicalId,
+        synced: true,
+        mediaErrors: remote.mediaErrors || [],
+      };
+      setComplaints((prev) => [merged, ...prev]);
+      setTrackedId(canonicalId);
+      return {
+        ok: true,
+        synced: true,
+        mode: 'supabase',
+        id: canonicalId,
+        complaint: merged,
+        mediaErrors: remote.mediaErrors || [],
+      };
     }
-    return { ok: true, synced: false, mode: 'local', reason: remote.reason };
+
+    // Explicit 4xx validation / rate-limit rejection: do NOT fake-save locally.
+    if (remote.httpStatus >= 400 && remote.httpStatus < 500) {
+      return {
+        ok: false,
+        synced: false,
+        rejected: true,
+        httpStatus: remote.httpStatus,
+        mode: 'supabase',
+        reason: remote.reason,
+        retryAfterSec: remote.retryAfterSec || null,
+      };
+    }
+
+    // Network/offline or 5xx error: keep locally marked pending so rural hill users never lose their report.
+    const offlineRecord = { ...newComplaint, synced: false, syncError: remote.reason || 'offline' };
+    setComplaints((prev) => [offlineRecord, ...prev]);
+    setTrackedId(offlineRecord.id);
+    return {
+      ok: true,
+      synced: false,
+      mode: 'local',
+      id: offlineRecord.id,
+      complaint: offlineRecord,
+      reason: remote.reason || 'offline',
+      mediaErrors: [],
+    };
   };
 
-  const updateComplaint = (id, patch, actorLabel = 'Officer Desk') => {
+  const applyRemoteComplaintUpdate = useCallback((updatedComplaint) => {
+    if (!updatedComplaint?.id) return;
+    setComplaints((prev) =>
+      prev.map((item) =>
+        item.id === updatedComplaint.id
+          ? { ...item, ...updatedComplaint, synced: true }
+          : item
+      )
+    );
+  }, []);
+
+  const updateComplaint = async (id, patch, actorLabel = 'Officer Desk') => {
     const buildUpdated = (item) => {
       const nextStage = patch.stage ?? item.stage;
       const nextNoteEn = Object.prototype.hasOwnProperty.call(patch, 'officerNote')
@@ -321,13 +425,20 @@ export function AppProvider({ children }) {
     };
 
     const currentItem = complaints.find((item) => item.id === id);
-    const updatedPreview = currentItem ? buildUpdated(currentItem) : null;
+    if (!currentItem) return { ok: false, reason: 'not_found' };
+    const updatedPreview = buildUpdated(currentItem);
+
+    if (isSupabaseConfigured && user?.authMode === 'supabase') {
+      setOfficerSyncError('');
+      const res = await updateComplaintRemote(id, patch, updatedPreview.statusHistory);
+      if (!res.ok) {
+        setOfficerSyncError(res.reason || 'Could not save update to server.');
+        return { ok: false, reason: res.reason };
+      }
+    }
 
     setComplaints((prev) => prev.map((item) => (item.id === id ? buildUpdated(item) : item)));
-
-    if (updatedPreview && isSupabaseConfigured && user?.authMode === 'supabase') {
-      updateComplaintRemote(id, patch, updatedPreview.statusHistory).catch(() => {});
-    }
+    return { ok: true };
   };
 
   const reopenComplaint = (id, reason = '') => {
@@ -335,6 +446,8 @@ export function AppProvider({ children }) {
     setComplaints((prev) =>
       prev.map((item) => {
         if (item.id !== id) return item;
+        // Never silently mutate a server-synced complaint without a verified Edge Function response.
+        if (isSupabaseConfigured && item.synced) return item;
         const nextLevel = nextEscalationLevel(item.escalationLevel || 'L1');
         const now = new Date();
         const nextDue = computeSlaDueAt(item.categoryId || 'other', now);
@@ -369,15 +482,29 @@ export function AppProvider({ children }) {
     );
   };
 
-  const deleteComplaint = (id) => {
+  const deleteComplaint = async (id) => {
     const target = complaints.find((item) => item.id === id);
-    if (target?.audioId) deleteAudioClip(target.audioId).catch(() => {});
-    if (target?.photoId) deletePhotoClip(target.photoId).catch(() => {});
-    if (target?.pdfId) deletePdfClip(target.pdfId).catch(() => {});
-    if (target && isSupabaseConfigured && user?.authMode === 'supabase') {
-      deleteComplaintRemote(target).catch(() => {});
+    if (!target) return { ok: false, reason: 'not_found' };
+
+    let storageWarning = null;
+    if (isSupabaseConfigured && user?.authMode === 'supabase') {
+      setOfficerSyncError('');
+      const res = await deleteComplaintRemote(target);
+      if (!res.ok) {
+        setOfficerSyncError(res.reason || 'Could not delete complaint from server.');
+        return { ok: false, reason: res.reason };
+      }
+      storageWarning = res.storageWarning || null;
+      if (storageWarning) {
+        setOfficerSyncError(`Record deleted, but media cleanup reported: ${storageWarning}`);
+      }
     }
+
+    if (target.audioId) deleteAudioClip(target.audioId).catch(() => {});
+    if (target.photoId) deletePhotoClip(target.photoId).catch(() => {});
+    if (target.pdfId) deletePdfClip(target.pdfId).catch(() => {});
     setComplaints((prev) => prev.filter((item) => item.id !== id));
+    return { ok: true, storageWarning };
   };
 
   const dismissVoiceDemos = () => {
@@ -418,20 +545,35 @@ export function AppProvider({ children }) {
     } catch {
       // Ignore storage errors
     }
+    if (userRef.current?.authMode === 'supabase') {
+      signOutOfficerRemote();
+    }
     const mediaRes = await clearAllMediaClips();
+    userRef.current = null;
     setUserState(null);
+    setOfficerSyncError('');
     setVoiceDemosHidden(false);
     setSurveys([]);
-    setComplaints([...INITIAL_VOICE_DEMO_COMPLAINTS, ...INITIAL_COMPLAINTS]);
+    setComplaints(buildPublicDefaults(false));
     setTrackedId('UK-1905-2026-1001');
     return { ok: true, mediaCleared: mediaRes.ok };
   };
 
-  const addSurvey = (surveyEntry) => {
-    setSurveys((prev) => [surveyEntry, ...prev]);
-    if (isSupabaseConfigured) {
-      submitSurveyRemote(surveyEntry).catch(() => {});
+  const addSurvey = async (surveyEntry) => {
+    if (!isSupabaseConfigured) {
+      setSurveys((prev) => [surveyEntry, ...prev]);
+      return { ok: true, synced: false, mode: 'local' };
     }
+    const res = await submitSurveyRemote(surveyEntry);
+    if (res.ok) {
+      setSurveys((prev) => [{ ...surveyEntry, synced: true }, ...prev]);
+      return { ok: true, synced: true, mode: 'supabase' };
+    }
+    if (res.httpStatus >= 400 && res.httpStatus < 500) {
+      return { ok: false, synced: false, rejected: true, mode: 'supabase', reason: res.reason };
+    }
+    setSurveys((prev) => [{ ...surveyEntry, synced: false }, ...prev]);
+    return { ok: true, synced: false, mode: 'local', reason: res.reason };
   };
 
   // Keep active page, #voice?lang=XX, and #cert?id=XXXX in sync with browser Back / Forward & direct links
@@ -572,6 +714,7 @@ export function AppProvider({ children }) {
         setTrackedId,
         complaints,
         addComplaint,
+        applyRemoteComplaintUpdate,
         updateComplaint,
         reopenComplaint,
         deleteComplaint,

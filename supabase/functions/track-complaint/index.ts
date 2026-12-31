@@ -1,59 +1,22 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "jsr:@supabase/supabase-js@2";
-
-const ALLOWED_ORIGINS = new Set([
-  "https://harshit3308h-spec.github.io",
-  "http://localhost:5173",
-  "http://localhost:4173",
-  "http://127.0.0.1:5173",
-  "http://127.0.0.1:4173",
-]);
-
-const CATEGORY_SLA_DAYS: Record<string, number> = {
-  electricity: 2,
-  water: 2,
-  roads: 7,
-  revenue: 15,
-  ration: 7,
-  pension: 15,
-  health: 3,
-  police: 3,
-  other: 7,
-};
+import {
+  CATEGORY_SLA_DAYS,
+  MEDIA_BUCKET,
+  checkRateLimit,
+  corsHeaders,
+  createAdminClient,
+  hashClientIp,
+  jsonResponse,
+  maskMobile,
+} from "../_shared/security.ts";
 
 const ESCALATION_ORDER = ["L1", "L2", "L3", "L4"];
 const MAX_FAILED_ATTEMPTS = 5;
 const LOCK_MINUTES = 15;
 const SIGNED_URL_TTL_SEC = 300;
 const TICKET_PATTERN = /^UK-1905-\d{4}-V?[0-9A-Z]{4,8}$/;
-
-function corsHeaders(origin: string | null) {
-  const allowOrigin = origin && ALLOWED_ORIGINS.has(origin)
-    ? origin
-    : "https://harshit3308h-spec.github.io";
-  return {
-    "Access-Control-Allow-Origin": allowOrigin,
-    "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
-    "Access-Control-Allow-Methods": "POST, OPTIONS",
-    "Vary": "Origin",
-  };
-}
-
-function jsonResponse(body: unknown, status: number, origin: string | null) {
-  return new Response(JSON.stringify(body), {
-    status,
-    headers: {
-      ...corsHeaders(origin),
-      "Content-Type": "application/json",
-    },
-  });
-}
-
-function maskMobile(raw = "") {
-  const digits = String(raw).replace(/\D/g, "");
-  if (digits.length < 4) return "+91 ••••• ••••";
-  return `+91 ••••• •${digits.slice(-4)}`;
-}
+const CERT_PATTERN = /^UK-CERT-\d{4}-[0-9A-Z]{4,8}$/;
 
 function nextEscalationLevel(current = "L1") {
   const idx = ESCALATION_ORDER.indexOf(current);
@@ -73,19 +36,19 @@ async function sanitizeComplaint(
   if (includeSignedUrls) {
     if (typeof row.audio_path === "string" && row.audio_path) {
       const { data } = await supabaseAdmin.storage
-        .from("complaint-media")
+        .from(MEDIA_BUCKET)
         .createSignedUrl(row.audio_path, SIGNED_URL_TTL_SEC);
       audioSignedUrl = data?.signedUrl ?? null;
     }
     if (typeof row.photo_path === "string" && row.photo_path) {
       const { data } = await supabaseAdmin.storage
-        .from("complaint-media")
+        .from(MEDIA_BUCKET)
         .createSignedUrl(row.photo_path, SIGNED_URL_TTL_SEC);
       photoSignedUrl = data?.signedUrl ?? null;
     }
     if (typeof row.pdf_path === "string" && row.pdf_path) {
       const { data } = await supabaseAdmin.storage
-        .from("complaint-media")
+        .from(MEDIA_BUCKET)
         .createSignedUrl(row.pdf_path, SIGNED_URL_TTL_SEC);
       pdfSignedUrl = data?.signedUrl ?? null;
     }
@@ -146,15 +109,10 @@ Deno.serve(async (req: Request) => {
     return jsonResponse({ error: "method_not_allowed" }, 405, origin);
   }
 
-  const supabaseUrl = Deno.env.get("SUPABASE_URL") ?? "";
-  const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
-  if (!supabaseUrl || !serviceRoleKey) {
+  const supabaseAdmin = createAdminClient();
+  if (!supabaseAdmin) {
     return jsonResponse({ error: "server_misconfigured" }, 500, origin);
   }
-
-  const supabaseAdmin = createClient(supabaseUrl, serviceRoleKey, {
-    auth: { persistSession: false, autoRefreshToken: false },
-  });
 
   let payload: Record<string, unknown>;
   try {
@@ -164,16 +122,113 @@ Deno.serve(async (req: Request) => {
   }
 
   const action = String(payload.action ?? "track");
+  const ipHash = await hashClientIp(req);
 
+  // 1. Public list of sanitized sample demo complaints ONLY (phones masked server-side)
   if (action === "samples") {
+    const rl = await checkRateLimit(supabaseAdmin, `samples:${ipHash}`, 60, 60);
+    if (!rl.allowed) {
+      return jsonResponse({ error: "rate_limited", retryAfterSec: rl.retryAfterSec }, 429, origin);
+    }
     const { data, error } = await supabaseAdmin
       .from("complaints")
       .select("*")
       .eq("is_demo_sample", true)
       .order("filed_at", { ascending: false });
-    if (error) return jsonResponse({ error: "query_failed" }, 500, origin);
+    if (error) {
+      return jsonResponse({ error: "query_failed" }, 500, origin);
+    }
     const items = await Promise.all((data ?? []).map((r) => sanitizeComplaint(supabaseAdmin, r, false)));
     return jsonResponse({ samples: items }, 200, origin);
+  }
+
+  // 2. Database-backed e-Certificate verification (prototype sample certificates table)
+  if (action === "verify_certificate") {
+    const rl = await checkRateLimit(supabaseAdmin, `cert:${ipHash}`, 30, 60);
+    if (!rl.allowed) {
+      return jsonResponse({ error: "rate_limited", retryAfterSec: rl.retryAfterSec }, 429, origin);
+    }
+    const certId = String(payload.certId ?? "").trim().toUpperCase();
+    if (!CERT_PATTERN.test(certId)) {
+      return jsonResponse({ status: "not_found" }, 404, origin);
+    }
+    const { data: certRow, error: certErr } = await supabaseAdmin
+      .from("certificates")
+      .select(
+        "id, type, hindi_type, holder_name, father_name, district, tehsil, issue_date, issuing_authority, status, portal, is_demo_sample, hi"
+      )
+      .eq("id", certId)
+      .maybeSingle();
+    if (certErr) {
+      return jsonResponse({ error: "query_failed" }, 500, origin);
+    }
+    if (!certRow) {
+      return jsonResponse({ status: "not_found" }, 404, origin);
+    }
+    return jsonResponse(
+      {
+        status: "ok",
+        certificate: {
+          id: certRow.id,
+          type: certRow.type,
+          hindiType: certRow.hindi_type,
+          holderName: certRow.holder_name,
+          fatherName: certRow.father_name,
+          district: certRow.district,
+          tehsil: certRow.tehsil,
+          issueDate: certRow.issue_date,
+          issuingAuthority: certRow.issuing_authority,
+          status: certRow.status,
+          portal: certRow.portal,
+          isDemoSample: Boolean(certRow.is_demo_sample),
+          hi: certRow.hi ?? null,
+        },
+      },
+      200,
+      origin
+    );
+  }
+
+  // 3. Rate-limited citizen satisfaction survey submission
+  if (action === "survey") {
+    const rl = await checkRateLimit(supabaseAdmin, `survey:${ipHash}`, 15, 3600);
+    if (!rl.allowed) {
+      return jsonResponse({ error: "rate_limited", retryAfterSec: rl.retryAfterSec }, 429, origin);
+    }
+    const rawComplaintId = String(payload.complaintId ?? "PORTAL-GENERAL").trim().toUpperCase();
+    const rating = Number(payload.rating);
+    const comment = String(payload.comment ?? "").trim().slice(0, 2000);
+    if (!Number.isInteger(rating) || rating < 1 || rating > 5) {
+      return jsonResponse({ error: "invalid_rating" }, 400, origin);
+    }
+    if (rawComplaintId !== "PORTAL-GENERAL") {
+      if (!TICKET_PATTERN.test(rawComplaintId)) {
+        return jsonResponse({ error: "invalid_ticket_id" }, 400, origin);
+      }
+      const { data: existsRow } = await supabaseAdmin
+        .from("complaints")
+        .select("id")
+        .eq("id", rawComplaintId)
+        .maybeSingle();
+      if (!existsRow) {
+        return jsonResponse({ error: "ticket_not_found" }, 404, origin);
+      }
+    }
+    const { error: surveyErr } = await supabaseAdmin.from("surveys").insert({
+      complaint_id: rawComplaintId,
+      rating,
+      comment,
+    });
+    if (surveyErr) {
+      return jsonResponse({ error: "insert_failed" }, 500, origin);
+    }
+    return jsonResponse({ ok: true }, 201, origin);
+  }
+
+  // 4. Ticket lookup / reopen (IP rate-limited + atomic per-(ticket, ip_hash) lockout)
+  const ipRl = await checkRateLimit(supabaseAdmin, `track-ip:${ipHash}`, 60, 60);
+  if (!ipRl.allowed) {
+    return jsonResponse({ status: "locked", error: "rate_limited", retryAfterSec: ipRl.retryAfterSec }, 429, origin);
   }
 
   const rawId = String(payload.ticketId ?? "").trim().toUpperCase();
@@ -181,10 +236,11 @@ Deno.serve(async (req: Request) => {
     return jsonResponse({ status: "not_found" }, 404, origin);
   }
 
+  const attemptKey = `${rawId}:${ipHash}`;
   const { data: attemptRow } = await supabaseAdmin
-    .from("track_attempts")
+    .from("track_attempts_v2")
     .select("failed_count, locked_until")
-    .eq("ticket_id", rawId)
+    .eq("attempt_key", attemptKey)
     .maybeSingle();
 
   if (attemptRow?.locked_until && new Date(attemptRow.locked_until).getTime() > Date.now()) {
@@ -197,8 +253,12 @@ Deno.serve(async (req: Request) => {
     .eq("id", rawId)
     .maybeSingle();
 
-  if (fetchErr) return jsonResponse({ error: "query_failed" }, 500, origin);
-  if (!row) return jsonResponse({ status: "not_found" }, 404, origin);
+  if (fetchErr) {
+    return jsonResponse({ error: "query_failed" }, 500, origin);
+  }
+  if (!row) {
+    return jsonResponse({ status: "not_found" }, 404, origin);
+  }
 
   const isSample = Boolean(row.is_demo_sample);
   const inputLast4 = String(payload.last4 ?? "").replace(/\D/g, "");
@@ -213,36 +273,40 @@ Deno.serve(async (req: Request) => {
       );
     }
     if (inputLast4 !== realLast4) {
-      const nextCount = (attemptRow?.failed_count ?? 0) + 1;
-      const lockUntil =
-        nextCount >= MAX_FAILED_ATTEMPTS
-          ? new Date(Date.now() + LOCK_MINUTES * 60 * 1000).toISOString()
-          : null;
-      await supabaseAdmin.from("track_attempts").upsert({
-        ticket_id: rawId,
-        failed_count: nextCount >= MAX_FAILED_ATTEMPTS ? 0 : nextCount,
-        locked_until: lockUntil,
-        updated_at: new Date().toISOString(),
+      const { data: failRes } = await supabaseAdmin.rpc("record_track_failure", {
+        p_attempt_key: attemptKey,
+        p_ticket_id: rawId,
+        p_ip_hash: ipHash,
+        p_max_attempts: MAX_FAILED_ATTEMPTS,
+        p_lock_minutes: LOCK_MINUTES,
       });
-      if (lockUntil) {
-        return jsonResponse({ status: "locked", lockedUntil: lockUntil }, 429, origin);
+      const rec = Array.isArray(failRes) && failRes[0]
+        ? (failRes[0] as { locked?: boolean; remaining_attempts?: number; locked_until?: string | null })
+        : { locked: false, remaining_attempts: 0, locked_until: null };
+
+      if (rec.locked) {
+        return jsonResponse({ status: "locked", lockedUntil: rec.locked_until }, 429, origin);
       }
       return jsonResponse(
-        { status: "invalid_last4", remainingAttempts: MAX_FAILED_ATTEMPTS - nextCount },
+        { status: "invalid_last4", remainingAttempts: Number(rec.remaining_attempts ?? 0) },
         403,
         origin
       );
     }
 
     if (attemptRow) {
-      await supabaseAdmin.from("track_attempts").delete().eq("ticket_id", rawId);
+      await supabaseAdmin.from("track_attempts_v2").delete().eq("attempt_key", attemptKey);
     }
   }
 
+  // 5. Citizen Re-open & Escalate (requires verified non-sample last4)
   if (action === "reopen") {
-    if (isSample) return jsonResponse({ error: "cannot_reopen_sample" }, 400, origin);
-    if (Number(row.stage) !== 4) return jsonResponse({ error: "not_resolved" }, 400, origin);
-
+    if (isSample) {
+      return jsonResponse({ error: "cannot_reopen_sample" }, 400, origin);
+    }
+    if (Number(row.stage) !== 4) {
+      return jsonResponse({ error: "not_resolved" }, 400, origin);
+    }
     const cleanReason = String(payload.reason ?? "").trim().slice(0, 500)
       || "Citizen requested re-open and review.";
     const nextLevel = nextEscalationLevel(String(row.escalation_level ?? "L1"));
@@ -284,11 +348,14 @@ Deno.serve(async (req: Request) => {
       .select("*")
       .single();
 
-    if (updateErr || !updated) return jsonResponse({ error: "update_failed" }, 500, origin);
+    if (updateErr || !updated) {
+      return jsonResponse({ error: "update_failed" }, 500, origin);
+    }
     const complaint = await sanitizeComplaint(supabaseAdmin, updated, true);
     return jsonResponse({ status: "ok", complaint }, 200, origin);
   }
 
+  // 6. Track verified complaint (returns masked phone + 5-min signed media URLs)
   const complaint = await sanitizeComplaint(supabaseAdmin, row, true);
   return jsonResponse({ status: "ok", complaint }, 200, origin);
 });

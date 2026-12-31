@@ -1,5 +1,6 @@
 // Unified backend adapter for SUGAM 1905 (Supabase Mumbai ap-south-1).
-// All remote calls degrade cleanly when offline or when env vars are absent.
+// All anonymous writes go through rate-limited, magic-byte-validated Edge Functions
+// (submit-complaint & track-complaint). Officers authenticate via Supabase Auth JWT + scoped RLS.
 
 import { supabase, isSupabaseConfigured, SUPABASE_FUNCTIONS_URL } from './supabaseClient';
 
@@ -71,135 +72,94 @@ function mapDbRowToComplaint(row) {
   };
 }
 
-function mapComplaintToDbInsert(record, mediaPaths = {}) {
-  return {
-    id: record.id,
-    source: record.source === 'voice' ? 'voice' : 'web',
-    is_demo_sample: false,
-    district: record.district,
-    block: record.block || '',
-    pincode: record.pincode || '',
-    category_id: record.categoryId || 'other',
-    category: record.category || '',
-    department: record.department || '',
-    citizen_name: record.citizenName || 'Citizen',
-    mobile: record.mobile,
-    email: record.email || '',
-    address: record.address || 'Not provided',
-    subject: record.subject || '',
-    description: record.description || '',
-    voice_lang: record.voiceLang || null,
-    callback_status: record.source === 'voice' ? 'pending_morning_call' : null,
-    urgency: record.urgency || 'one',
-    stage: 1,
-    escalation_level: 'L1',
-    reopened: false,
-    sla_due_at: record.slaDueAt || null,
-    filed_date: record.filedDate,
-    filed_at: record.filedAt || new Date().toISOString(),
-    officer_note: record.officerNote || '',
-    attachment_name: record.attachmentName || null,
-    audio_path: mediaPaths.audioPath || null,
-    audio_duration_sec: record.audioDurationSec || null,
-    audio_mime_type: record.audioMimeType || null,
-    photo_path: mediaPaths.photoPath || null,
-    photo_size_bytes: mediaPaths.photoSizeBytes || record.photoSizeBytes || null,
-    pdf_path: mediaPaths.pdfPath || null,
-    pdf_size_bytes: mediaPaths.pdfSizeBytes || record.pdfSizeBytes || null,
-    location_lat: record.location?.lat ?? null,
-    location_lng: record.location?.lng ?? null,
-    location_accuracy_m: record.location?.accuracyM ?? null,
-    location_captured_at: record.location?.capturedAt ?? null,
-    consent_granted_at: record.consentGrantedAt || new Date().toISOString(),
-    consent_version: record.consentVersion || 'dpdp-v1',
-    status_history: Array.isArray(record.statusHistory) ? record.statusHistory : [],
-    hi: record.hi || null,
+function buildFunctionHeaders(isJson = true) {
+  const headers = {
+    apikey: import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY,
   };
-}
-
-async function uploadMediaBlob(ticketId, kind, blob, contentType, fallbackExt) {
-  if (!supabase || !blob) return null;
-  const cleanType = String(contentType || blob.type || '').split(';')[0].trim() || 'application/octet-stream';
-  const ext = extFromMime(cleanType, fallbackExt);
-  const path = `${ticketId}/${kind}-${Date.now()}.${ext}`;
-  const { error } = await supabase.storage
-    .from(MEDIA_BUCKET)
-    .upload(path, blob, { contentType: cleanType, upsert: false });
-  if (error) {
-    return null;
+  if (isJson) {
+    headers['Content-Type'] = 'application/json';
   }
-  return path;
+  return headers;
 }
 
 export async function submitComplaintRemote(record, media = {}) {
-  if (!isSupabaseConfigured || !supabase) {
+  if (!isSupabaseConfigured || !SUPABASE_FUNCTIONS_URL) {
     return { ok: false, reason: 'not_configured' };
   }
-  try {
-    const mediaPaths = {};
+
+  const metadata = {
+    source: record.source === 'voice' ? 'voice' : 'web',
+    district: record.district,
+    block: record.block || '',
+    pincode: record.pincode || '',
+    categoryId: record.categoryId || 'other',
+    citizenName: record.citizenName || 'Citizen',
+    mobile: record.mobile,
+    email: record.email || '',
+    address: record.address || '',
+    subject: record.subject || '',
+    description: record.description || '',
+    voiceLang: record.voiceLang || null,
+    urgency: record.urgency || 'one',
+    audioDurationSec: record.audioDurationSec || null,
+    audioMimeType: record.audioMimeType || media.audioBlob?.type || null,
+    attachmentName: record.attachmentName || null,
+    location: record.location || null,
+    consentGranted: Boolean(record.consentGrantedAt),
+    consentVersion: record.consentVersion || 'dpdp-v1',
+    hi: record.hi
+      ? {
+          subject: record.hi.subject,
+          description: record.hi.description,
+        }
+      : undefined,
+  };
+
+  const hasMedia = Boolean(media.audioBlob || media.photoBlob || media.pdfFile);
+  let body;
+  if (hasMedia) {
+    const formData = new FormData();
+    formData.append('metadata', JSON.stringify(metadata));
     if (media.audioBlob) {
-      const audioPath = await uploadMediaBlob(
-        record.id,
-        'audio',
-        media.audioBlob,
-        record.audioMimeType || media.audioBlob.type,
-        'webm'
-      );
-      if (audioPath) mediaPaths.audioPath = audioPath;
+      const ext = extFromMime(metadata.audioMimeType || media.audioBlob.type, 'webm');
+      formData.append('audio', media.audioBlob, `audio.${ext}`);
     }
     if (media.photoBlob) {
-      const photoPath = await uploadMediaBlob(
-        record.id,
-        'photo',
-        media.photoBlob,
-        media.photoBlob.type || 'image/jpeg',
-        'jpg'
-      );
-      if (photoPath) {
-        mediaPaths.photoPath = photoPath;
-        mediaPaths.photoSizeBytes = media.photoBlob.size || record.photoSizeBytes || 0;
-      }
+      const ext = extFromMime(media.photoBlob.type || 'image/jpeg', 'jpg');
+      formData.append('photo', media.photoBlob, `photo.${ext}`);
     }
     if (media.pdfFile) {
-      const pdfPath = await uploadMediaBlob(
-        record.id,
-        'doc',
-        media.pdfFile,
-        'application/pdf',
-        'pdf'
-      );
-      if (pdfPath) {
-        mediaPaths.pdfPath = pdfPath;
-        mediaPaths.pdfSizeBytes = media.pdfFile.size || record.pdfSizeBytes || 0;
-      }
+      formData.append('pdf', media.pdfFile, media.pdfFile.name || 'document.pdf');
     }
-
-    const row = mapComplaintToDbInsert(record, mediaPaths);
-    // Do NOT chain .select() here because anon has INSERT-only privileges (zero direct SELECT).
-    const { error } = await supabase.from('complaints').insert(row);
-    if (error) {
-      return { ok: false, reason: error.message || 'insert_failed' };
-    }
-    return { ok: true, mediaPaths };
-  } catch (err) {
-    return { ok: false, reason: err?.message || 'network_error' };
+    body = formData;
+  } else {
+    body = JSON.stringify(metadata);
   }
-}
 
-export async function submitSurveyRemote(entry) {
-  if (!isSupabaseConfigured || !supabase) {
-    return { ok: false, reason: 'not_configured' };
-  }
   try {
-    const { error } = await supabase.from('surveys').insert({
-      complaint_id: entry.complaintId || 'PORTAL-GENERAL',
-      rating: Number(entry.rating),
-      comment: String(entry.comment || '').slice(0, 2000),
+    const res = await fetch(`${SUPABASE_FUNCTIONS_URL}/submit-complaint`, {
+      method: 'POST',
+      headers: buildFunctionHeaders(!hasMedia),
+      body,
     });
-    if (error) return { ok: false, reason: error.message };
-    return { ok: true };
-  } catch (err) {
-    return { ok: false, reason: err?.message || 'network_error' };
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok || !data?.ok) {
+      return {
+        ok: false,
+        httpStatus: res.status,
+        reason: data?.error || `http_${res.status}`,
+        retryAfterSec: data?.retryAfterSec || null,
+      };
+    }
+    return {
+      ok: true,
+      id: data.id,
+      mediaPaths: data.mediaPaths || {},
+      mediaErrors: Array.isArray(data.mediaErrors) ? data.mediaErrors : [],
+      complaint: data.complaint || null,
+    };
+  } catch {
+    return { ok: false, reason: 'network_error' };
   }
 }
 
@@ -210,17 +170,48 @@ async function callTrackFunction(body) {
   try {
     const res = await fetch(`${SUPABASE_FUNCTIONS_URL}/track-complaint`, {
       method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        apikey: import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY,
-      },
+      headers: buildFunctionHeaders(true),
       body: JSON.stringify(body),
     });
     const data = await res.json().catch(() => ({}));
-    return { ok: res.ok, httpStatus: res.status, ...data };
+    return { ...data, ok: res.ok, httpStatus: res.status };
   } catch {
     return { ok: false, status: 'offline' };
   }
+}
+
+export async function submitSurveyRemote(entry) {
+  const res = await callTrackFunction({
+    action: 'survey',
+    complaintId: String(entry.complaintId || 'PORTAL-GENERAL').trim().toUpperCase(),
+    rating: Number(entry.rating),
+    comment: String(entry.comment || '').slice(0, 2000),
+  });
+  if (!res.ok) {
+    return {
+      ok: false,
+      httpStatus: res.httpStatus || null,
+      reason: res.error || res.status || 'survey_failed',
+    };
+  }
+  return { ok: true };
+}
+
+export async function verifyCertificateRemote(certId) {
+  const res = await callTrackFunction({
+    action: 'verify_certificate',
+    certId: String(certId || '').trim().toUpperCase(),
+  });
+  if (res.ok && res.status === 'ok' && res.certificate) {
+    return { status: 'ok', certificate: res.certificate };
+  }
+  if (res.httpStatus === 404 || res.status === 'not_found') {
+    return { status: 'not_found' };
+  }
+  if (res.httpStatus === 429 || res.error === 'rate_limited') {
+    return { status: 'rate_limited' };
+  }
+  return { status: res.status === 'not_configured' ? 'not_configured' : 'offline' };
 }
 
 export async function fetchPublicSamplesRemote() {
@@ -322,6 +313,18 @@ export async function getCurrentOfficerSession() {
   }
 }
 
+export function subscribeToOfficerAuthChanges(onSignedOut) {
+  if (!isSupabaseConfigured || !supabase) return () => {};
+  const { data } = supabase.auth.onAuthStateChange((event, session) => {
+    if (event === 'SIGNED_OUT' || (event === 'TOKEN_REFRESHED' && !session)) {
+      onSignedOut();
+    }
+  });
+  return () => {
+    data?.subscription?.unsubscribe?.();
+  };
+}
+
 export async function signOutOfficerRemote() {
   if (!isSupabaseConfigured || !supabase) return;
   try {
@@ -382,25 +385,45 @@ export async function updateComplaintRemote(id, patch, statusHistory) {
     if (statusHistory !== undefined) dbPatch.status_history = statusHistory;
     if (Object.keys(dbPatch).length === 0) return { ok: true };
 
-    const { error } = await supabase.from('complaints').update(dbPatch).eq('id', id);
+    const { data, error } = await supabase
+      .from('complaints')
+      .update(dbPatch)
+      .eq('id', id)
+      .select('id')
+      .maybeSingle();
     if (error) return { ok: false, reason: error.message };
-    return { ok: true };
+    if (!data) return { ok: false, reason: 'update_denied_or_missing' };
+    return { ok: true, id: data.id };
   } catch (err) {
     return { ok: false, reason: err?.message || 'network_error' };
   }
 }
 
 export async function deleteComplaintRemote(complaint) {
-  if (!isSupabaseConfigured || !supabase || !complaint?.id) return { ok: false };
+  if (!isSupabaseConfigured || !supabase || !complaint?.id) {
+    return { ok: false, reason: 'invalid_request' };
+  }
   try {
-    const paths = [complaint.audioPath, complaint.photoPath, complaint.pdfPath].filter(Boolean);
-    if (paths.length > 0) {
-      await supabase.storage.from(MEDIA_BUCKET).remove(paths).catch(() => {});
-    }
-    const { error } = await supabase.from('complaints').delete().eq('id', complaint.id);
+    // Always delete the DB record FIRST so a failed/denied DB delete never destroys evidence files.
+    const { data, error } = await supabase
+      .from('complaints')
+      .delete()
+      .eq('id', complaint.id)
+      .select('id')
+      .maybeSingle();
     if (error) return { ok: false, reason: error.message };
-    return { ok: true };
-  } catch {
-    return { ok: false };
+    if (!data) return { ok: false, reason: 'delete_denied_or_missing' };
+
+    const paths = [complaint.audioPath, complaint.photoPath, complaint.pdfPath].filter(Boolean);
+    let storageWarning = null;
+    if (paths.length > 0) {
+      const { error: removeErr } = await supabase.storage.from(MEDIA_BUCKET).remove(paths);
+      if (removeErr) {
+        storageWarning = removeErr.message || 'storage_cleanup_failed';
+      }
+    }
+    return { ok: true, storageWarning };
+  } catch (err) {
+    return { ok: false, reason: err?.message || 'network_error' };
   }
 }

@@ -217,16 +217,16 @@ export default function VoiceQueuePage() {
     );
   }
 
-  const handleStatusChange = (item, nextStatus) => {
+  const handleStatusChange = async (item, nextStatus) => {
     const nextStage = statusToStage(nextStatus);
-    updateComplaint(
+    await updateComplaint(
       item.id,
       { callbackStatus: nextStatus, stage: nextStage },
       `${user.name} (${user.identifier})`
     );
   };
 
-  const handleSaveNote = (item) => {
+  const handleSaveNote = async (item) => {
     const fallbackNote = isDevanagari && item.hi?.officerNote ? item.hi.officerNote : (item.officerNote || '');
     const draft = (noteDrafts[item.id] ?? fallbackNote).trim();
     if (!draft) return;
@@ -244,19 +244,20 @@ export default function VoiceQueuePage() {
         }
       : { officerNote: draft };
 
-    updateComplaint(
+    const res = await updateComplaint(
       item.id,
       patch,
       `${user.name} (${user.identifier})`
     );
+    if (!res?.ok) return;
     setSavedNoticeId(item.id);
     setTimeout(() => {
       setSavedNoticeId((prev) => (prev === item.id ? null : prev));
     }, 2000);
   };
 
-  const handleWebStageChange = (item, nextStageNum) => {
-    updateComplaint(
+  const handleWebStageChange = async (item, nextStageNum) => {
+    await updateComplaint(
       item.id,
       { stage: Number(nextStageNum) },
       `${user.name} (${user.identifier})`
@@ -752,9 +753,9 @@ export default function VoiceQueuePage() {
                             <>
                               <button
                                 type="button"
-                                onClick={() => {
-                                  deleteComplaint(item.id);
-                                  setConfirmDeleteId(null);
+                                onClick={async () => {
+                                  const res = await deleteComplaint(item.id);
+                                  if (res?.ok) setConfirmDeleteId(null);
                                 }}
                                 className="inline-flex items-center gap-1 px-3 py-2 rounded-xl bg-rose-700 hover:bg-rose-800 text-white text-xs font-bold"
                               >
@@ -824,7 +825,7 @@ export default function VoiceQueuePage() {
                 <Info className="w-5 h-5 text-sky-800 shrink-0 mt-0.5" aria-hidden="true" />
                 <p className="font-medium">{vt.care.demoNotice}</p>
               </div>
-              {hasDemoEntries ? (
+              {backendMode !== 'supabase' && hasDemoEntries ? (
                 <button
                   type="button"
                   onClick={dismissVoiceDemos}
@@ -833,7 +834,7 @@ export default function VoiceQueuePage() {
                   <EyeOff className="w-3.5 h-3.5" aria-hidden="true" />
                   <span>{vt.care.dismissDemosBtn}</span>
                 </button>
-              ) : voiceDemosHidden ? (
+              ) : backendMode !== 'supabase' && voiceDemosHidden ? (
                 <button
                   type="button"
                   onClick={restoreVoiceDemos}
@@ -1163,9 +1164,9 @@ export default function VoiceQueuePage() {
                             <>
                               <button
                                 type="button"
-                                onClick={() => {
-                                  deleteComplaint(item.id);
-                                  setConfirmDeleteId(null);
+                                onClick={async () => {
+                                  const res = await deleteComplaint(item.id);
+                                  if (res?.ok) setConfirmDeleteId(null);
                                 }}
                                 className="inline-flex items-center gap-1 px-3 py-2 rounded-xl bg-rose-700 hover:bg-rose-800 text-white text-xs font-bold"
                               >
