@@ -2,7 +2,18 @@
 
 A **GIGW 3.0 aligned, WCAG 2.1 AA–oriented citizen portal prototype** unifying Uttarakhand's **CM Helpline 1905** (`cmhelpline.uk.gov.in`) and **Apuni Sarkar** (`eservices.uk.gov.in`) with a zero-typing, picture-and-voice complaint flow for rural and non-literate citizens. Built for the **PRAYAS 2026 ITDA Hackathon**.
 
-> **Prototype & Certification Notice:** This repository is a frontend hackathon prototype (`localStorage` + `IndexedDB`). Formal **STQC Website Quality Certification**, **CERT-In security audit**, and **DPDP Act 2023 legal review** are required before live government deployment.
+> **Prototype & Certification Notice:** This repository connects to **Supabase (Mumbai `ap-south-1`)** for live PostgreSQL persistence, Auth, RLS, private Storage, and Edge Function tracking — with automatic `localStorage` + `IndexedDB` fallback offline. Formal **STQC Website Quality Certification**, **CERT-In security audit**, and **DPDP Act 2023 legal review** are required before live government deployment.
+
+## Backend Setup (Supabase — Mumbai `ap-south-1`)
+1. Copy `.env.example` to `.env.local` (never commit `.env.local`) and fill in `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY` (publishable key `sb_publishable_...` only — never a `service_role` key).
+2. Schema & bucket SQL lives in [20270101000000_init_sugam_1905.sql](./supabase/migrations/20270101000000_init_sugam_1905.sql) and the privacy-gated tracker Edge Function lives in [track-complaint/index.ts](./supabase/functions/track-complaint/index.ts).
+3. **Create an Officer account:** In Supabase Dashboard → **Authentication → Users → Add user**, create an email + password user, then run in **SQL Editor** (replacing `<USER_UUID>`):
+   ```sql
+   insert into public.officer_profiles (user_id, display_name, officer_code, department_scope, district_scope, role)
+   values ('<USER_UUID>', 'SDM Uttarkashi', 'UK-OFF-1905', 'all', 'all', 'nodal');
+   ```
+4. **GitHub Pages CI:** Add `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY` under **GitHub repo → Settings → Secrets and variables → Actions → Variables**.
+5. **Hackathon Day Tip:** Supabase Free projects pause after 7 days of inactivity — click **Resume** in the Supabase Dashboard the day before your pitch.
 
 **Team:** Harshit Raj, Vaishnavi Bahuguna, Ashish Rana  
 **Institution:** Govt. Institute of Technology, Uttarkashi

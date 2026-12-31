@@ -49,6 +49,21 @@ export default function VoiceConfirmation({
           <p className="text-sm sm:text-base text-slate-600 font-medium">
             {vt.confirm.sub}
           </p>
+          <p className="text-xs font-bold">
+            {submittedRecord.synced ? (
+              <span className="text-ukEmerald">
+                {submittedRecord.voiceLang === 'en'
+                  ? '✓ Synced to Cloud (Supabase Mumbai ap-south-1)'
+                  : '✓ क्लाउड (मुंबई ap-south-1) पर सुरक्षित सेव हो गई'}
+              </span>
+            ) : (
+              <span className="text-slate-600">
+                {submittedRecord.voiceLang === 'en'
+                  ? 'Saved locally in this browser'
+                  : 'इस ब्राउज़र में स्थानीय रूप से सेव हो गई'}
+              </span>
+            )}
+          </p>
         </div>
 
         {/* Sunrise Morning Callback Promise Card */}

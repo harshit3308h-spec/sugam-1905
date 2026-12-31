@@ -6,15 +6,18 @@ import { X, ZoomIn, ImageOff } from 'lucide-react';
 import { getPhotoClip } from '../../utils/voiceStorage';
 import { formatFileSize } from '../../utils/imageCompress';
 import { useDialogA11y } from '../../hooks/useDialogA11y';
+import { getSignedMediaUrl } from '../../services/apiAdapter';
 
 export default function VoicePhotoViewer({
   photoId = null,
+  photoPath = null,
+  photoUrl: directPhotoUrl = null,
   blob = null,
   sizeBytes = 0,
   vt,
   compact = false,
 }) {
-  const sourceKey = `${photoId || ''}:${blob ? 'blob' : ''}`;
+  const sourceKey = `${directPhotoUrl || ''}:${photoPath || ''}:${photoId || ''}:${blob ? 'blob' : ''}`;
   const [loaded, setLoaded] = useState({ key: '', url: null, status: 'loading' });
   const [isZoomed, setIsZoomed] = useState(false);
   const lightboxRef = useRef(null);
@@ -27,10 +30,24 @@ export default function VoicePhotoViewer({
 
     async function load() {
       try {
+        if (directPhotoUrl) {
+          setLoaded({ key: sourceKey, url: directPhotoUrl, status: 'ready' });
+          setIsZoomed(false);
+          return;
+        }
         let sourceBlob = blob;
         if (!sourceBlob && photoId) {
           const stored = await getPhotoClip(photoId);
           if (stored?.blob) sourceBlob = stored.blob;
+        }
+        if (!sourceBlob && photoPath) {
+          const signed = await getSignedMediaUrl(photoPath);
+          if (cancelled) return;
+          if (signed) {
+            setLoaded({ key: sourceKey, url: signed, status: 'ready' });
+            setIsZoomed(false);
+            return;
+          }
         }
         if (cancelled) return;
         if (!sourceBlob) {
@@ -54,7 +71,7 @@ export default function VoicePhotoViewer({
       cancelled = true;
       if (createdUrl) URL.revokeObjectURL(createdUrl);
     };
-  }, [sourceKey, photoId, blob]);
+  }, [sourceKey, directPhotoUrl, photoPath, photoId, blob]);
 
   const status = loaded.key === sourceKey ? loaded.status : 'loading';
   const photoUrl = loaded.key === sourceKey ? loaded.url : null;

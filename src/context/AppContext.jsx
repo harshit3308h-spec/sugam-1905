@@ -1,13 +1,24 @@
 // Shared app state: language, accessibility settings, search/filter, complaints, surveys, demo session,
 // active page, hash routes (#home, #portals, #voice?lang=XX, #care, #cert?id=...), and active modal.
 
-import React, { createContext, useContext, useState, useEffect, useRef } from 'react';
+import React, { createContext, useContext, useState, useEffect, useRef, useCallback } from 'react';
 import { TRANSLATIONS } from '../data/translations';
 import { INITIAL_COMPLAINTS, INITIAL_VOICE_DEMO_COMPLAINTS } from '../data/complaints';
 import { parseHashRoute, isValidLang } from '../utils/shareLink';
 import { stopSpeech } from '../utils/speech';
 import { clearAllMediaClips, deleteAudioClip, deletePhotoClip, deletePdfClip } from '../utils/voiceStorage';
 import { computeSlaDueAt, nextEscalationLevel } from '../data/uttarakhandLocations';
+import { isSupabaseConfigured } from '../services/supabaseClient';
+import {
+  submitComplaintRemote,
+  submitSurveyRemote,
+  getCurrentOfficerSession,
+  signOutOfficerRemote,
+  fetchOfficerComplaintsRemote,
+  fetchOfficerSurveysRemote,
+  updateComplaintRemote,
+  deleteComplaintRemote,
+} from '../services/apiAdapter';
 
 const AppContext = createContext(null);
 
@@ -49,7 +60,12 @@ function readInitialUser() {
     const raw = sessionStorage.getItem(SESSION_KEY_USER);
     if (!raw) return null;
     const parsed = JSON.parse(raw);
-    if (parsed && (parsed.role === 'citizen' || parsed.role === 'officer') && parsed.name) {
+    if (!parsed || !parsed.name) return null;
+    // When Supabase Auth is configured, never trust an unsigned sessionStorage officer record.
+    if (parsed.role === 'officer' && isSupabaseConfigured) {
+      return null;
+    }
+    if (parsed.role === 'citizen' || parsed.role === 'officer') {
       return {
         role: parsed.role,
         name: parsed.name,
@@ -96,6 +112,9 @@ export function AppProvider({ children }) {
   const [user, setUserState] = useState(readInitialUser);
   const [activePage, setActivePage] = useState(initialRoute.page); // 'home' | 'portals' | 'voice' | 'care'
   const [voiceDemosHidden, setVoiceDemosHidden] = useState(isDemoDismissed);
+  const [officerLoading, setOfficerLoading] = useState(false);
+  const [officerSyncError, setOfficerSyncError] = useState('');
+  const [backendMode] = useState(isSupabaseConfigured ? 'supabase' : 'local');
   const pendingScrollRef = useRef(null);
 
   // Active modal object (or null when closed). See ModalContainer.jsx for supported `type` values.
@@ -143,9 +162,14 @@ export function AppProvider({ children }) {
   });
 
   const setUser = (nextUser) => {
+    if (nextUser === null && user?.authMode === 'supabase') {
+      signOutOfficerRemote();
+      setOfficerSyncError('');
+    }
     setUserState(nextUser);
     try {
-      if (nextUser) {
+      // Never cache Supabase-authenticated officer privilege in sessionStorage; Supabase manages JWT securely.
+      if (nextUser && nextUser.authMode !== 'supabase') {
         sessionStorage.setItem(SESSION_KEY_USER, JSON.stringify(nextUser));
       } else {
         sessionStorage.removeItem(SESSION_KEY_USER);
@@ -154,6 +178,43 @@ export function AppProvider({ children }) {
       // Ignore storage errors
     }
   };
+
+  const refreshOfficerData = useCallback(async () => {
+    if (!isSupabaseConfigured) return { ok: false, reason: 'not_configured' };
+    setOfficerLoading(true);
+    setOfficerSyncError('');
+    try {
+      const [cRes, sRes] = await Promise.all([
+        fetchOfficerComplaintsRemote(),
+        fetchOfficerSurveysRemote(),
+      ]);
+      if (cRes.ok) {
+        setComplaints(cRes.rows);
+      } else {
+        setOfficerSyncError(cRes.reason || 'Could not load complaints from server.');
+      }
+      if (sRes.ok) {
+        setSurveys(sRes.rows);
+      }
+      return { ok: cRes.ok };
+    } finally {
+      setOfficerLoading(false);
+    }
+  }, []);
+
+  // Hydrate real Supabase Officer session on page load when configured
+  useEffect(() => {
+    if (!isSupabaseConfigured) return undefined;
+    let active = true;
+    getCurrentOfficerSession().then((officer) => {
+      if (!active || !officer) return;
+      setUserState(officer);
+      refreshOfficerData();
+    });
+    return () => {
+      active = false;
+    };
+  }, [refreshOfficerData]);
 
   // Sync <html lang="..."> when switching languages
   useEffect(() => {
@@ -201,49 +262,72 @@ export function AppProvider({ children }) {
     stopSpeech();
   }, [activePage, activeModal]);
 
-  const addComplaint = (newComplaint) => {
+  const addComplaint = async (newComplaint, media = null) => {
     setComplaints((prev) => [newComplaint, ...prev]);
     setTrackedId(newComplaint.id);
+
+    if (!isSupabaseConfigured) {
+      return { ok: true, synced: false, mode: 'local' };
+    }
+
+    const remote = await submitComplaintRemote(newComplaint, media || {});
+    if (remote.ok) {
+      setComplaints((prev) =>
+        prev.map((c) =>
+          c.id === newComplaint.id
+            ? { ...c, ...remote.mediaPaths, synced: true }
+            : c
+        )
+      );
+      return { ok: true, synced: true, mode: 'supabase' };
+    }
+    return { ok: true, synced: false, mode: 'local', reason: remote.reason };
   };
 
   const updateComplaint = (id, patch, actorLabel = 'Officer Desk') => {
-    setComplaints((prev) =>
-      prev.map((item) => {
-        if (item.id !== id) return item;
-        const nextStage = patch.stage ?? item.stage;
-        const nextNoteEn = Object.prototype.hasOwnProperty.call(patch, 'officerNote')
-          ? patch.officerNote
-          : item.officerNote;
-        const nextNoteHi = patch.hi?.officerNote ?? item.hi?.officerNote ?? nextNoteEn;
-        const nextCallbackStatus = patch.callbackStatus ?? item.callbackStatus;
-        const changedMeaningfully =
-          nextStage !== item.stage ||
-          nextNoteEn !== item.officerNote ||
-          nextNoteHi !== (item.hi?.officerNote ?? item.officerNote) ||
-          nextCallbackStatus !== item.callbackStatus;
+    const buildUpdated = (item) => {
+      const nextStage = patch.stage ?? item.stage;
+      const nextNoteEn = Object.prototype.hasOwnProperty.call(patch, 'officerNote')
+        ? patch.officerNote
+        : item.officerNote;
+      const nextNoteHi = patch.hi?.officerNote ?? item.hi?.officerNote ?? nextNoteEn;
+      const nextCallbackStatus = patch.callbackStatus ?? item.callbackStatus;
+      const changedMeaningfully =
+        nextStage !== item.stage ||
+        nextNoteEn !== item.officerNote ||
+        nextNoteHi !== (item.hi?.officerNote ?? item.officerNote) ||
+        nextCallbackStatus !== item.callbackStatus;
 
-        const existingHistory = Array.isArray(item.statusHistory) ? item.statusHistory : [];
-        const isCalledBack = nextCallbackStatus === 'called' && nextStage === 3;
-        const statusHistory = patch.statusHistory
-          ? patch.statusHistory
-          : changedMeaningfully
-            ? [
-                ...existingHistory,
-                {
-                  stage: nextStage,
-                  status: isCalledBack ? 'Called Back' : stageLabel(nextStage),
-                  statusHi: isCalledBack ? 'कॉल हो चुकी' : stageLabelHi(nextStage),
-                  note: nextNoteEn,
-                  noteHi: nextNoteHi,
-                  timestamp: new Date().toISOString(),
-                  actor: actorLabel,
-                },
-              ]
-            : existingHistory;
+      const existingHistory = Array.isArray(item.statusHistory) ? item.statusHistory : [];
+      const isCalledBack = nextCallbackStatus === 'called' && nextStage === 3;
+      const statusHistory = patch.statusHistory
+        ? patch.statusHistory
+        : changedMeaningfully
+          ? [
+              ...existingHistory,
+              {
+                stage: nextStage,
+                status: isCalledBack ? 'Called Back' : stageLabel(nextStage),
+                statusHi: isCalledBack ? 'कॉल हो चुकी' : stageLabelHi(nextStage),
+                note: nextNoteEn,
+                noteHi: nextNoteHi,
+                timestamp: new Date().toISOString(),
+                actor: actorLabel,
+              },
+            ]
+          : existingHistory;
 
-        return { ...item, ...patch, statusHistory };
-      })
-    );
+      return { ...item, ...patch, statusHistory };
+    };
+
+    const currentItem = complaints.find((item) => item.id === id);
+    const updatedPreview = currentItem ? buildUpdated(currentItem) : null;
+
+    setComplaints((prev) => prev.map((item) => (item.id === id ? buildUpdated(item) : item)));
+
+    if (updatedPreview && isSupabaseConfigured && user?.authMode === 'supabase') {
+      updateComplaintRemote(id, patch, updatedPreview.statusHistory).catch(() => {});
+    }
   };
 
   const reopenComplaint = (id, reason = '') => {
@@ -286,13 +370,14 @@ export function AppProvider({ children }) {
   };
 
   const deleteComplaint = (id) => {
-    setComplaints((prev) => {
-      const target = prev.find((item) => item.id === id);
-      if (target?.audioId) deleteAudioClip(target.audioId).catch(() => {});
-      if (target?.photoId) deletePhotoClip(target.photoId).catch(() => {});
-      if (target?.pdfId) deletePdfClip(target.pdfId).catch(() => {});
-      return prev.filter((item) => item.id !== id);
-    });
+    const target = complaints.find((item) => item.id === id);
+    if (target?.audioId) deleteAudioClip(target.audioId).catch(() => {});
+    if (target?.photoId) deletePhotoClip(target.photoId).catch(() => {});
+    if (target?.pdfId) deletePdfClip(target.pdfId).catch(() => {});
+    if (target && isSupabaseConfigured && user?.authMode === 'supabase') {
+      deleteComplaintRemote(target).catch(() => {});
+    }
+    setComplaints((prev) => prev.filter((item) => item.id !== id));
   };
 
   const dismissVoiceDemos = () => {
@@ -344,6 +429,9 @@ export function AppProvider({ children }) {
 
   const addSurvey = (surveyEntry) => {
     setSurveys((prev) => [surveyEntry, ...prev]);
+    if (isSupabaseConfigured) {
+      submitSurveyRemote(surveyEntry).catch(() => {});
+    }
   };
 
   // Keep active page, #voice?lang=XX, and #cert?id=XXXX in sync with browser Back / Forward & direct links
@@ -496,6 +584,10 @@ export function AppProvider({ children }) {
         addSurvey,
         user,
         setUser,
+        backendMode,
+        officerLoading,
+        officerSyncError,
+        refreshOfficerData,
         activeModal,
         setActiveModal,
         activePage,

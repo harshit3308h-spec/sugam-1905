@@ -6,9 +6,12 @@ import { Play, Pause, Volume2, AlertCircle } from 'lucide-react';
 import { getAudioClip } from '../../utils/voiceStorage';
 import { createDemoAudioBlob } from '../../utils/demoAudio';
 import { formatDuration } from '../../utils/shareLink';
+import { getSignedMediaUrl } from '../../services/apiAdapter';
 
 export default function VoiceAudioPlayer({
   audioId = null,
+  audioPath = null,
+  audioUrl: directAudioUrl = null,
   blob = null,
   isDemoSample = false,
   demoAudioVariant = 'water',
@@ -17,7 +20,7 @@ export default function VoiceAudioPlayer({
   compact = false,
 }) {
   const audioRef = useRef(null);
-  const sourceKey = `${audioId || ''}:${blob ? 'blob' : ''}:${isDemoSample ? demoAudioVariant : ''}`;
+  const sourceKey = `${directAudioUrl || ''}:${audioPath || ''}:${audioId || ''}:${blob ? 'blob' : ''}:${isDemoSample ? demoAudioVariant : ''}`;
   const [loaded, setLoaded] = useState({ key: '', url: null, status: 'loading', duration: durationSec || 0 });
   const [isPlaying, setIsPlaying] = useState(false);
   const [currentTime, setCurrentTime] = useState(0);
@@ -28,6 +31,13 @@ export default function VoiceAudioPlayer({
 
     async function load() {
       try {
+        if (directAudioUrl) {
+          setLoaded({ key: sourceKey, url: directAudioUrl, status: 'ready', duration: durationSec || 0 });
+          setIsPlaying(false);
+          setCurrentTime(0);
+          return;
+        }
+
         let sourceBlob = blob;
         let metaDuration = durationSec || 0;
 
@@ -39,6 +49,17 @@ export default function VoiceAudioPlayer({
           if (stored?.blob) {
             sourceBlob = stored.blob;
             if (stored.durationSec) metaDuration = stored.durationSec;
+          }
+        }
+
+        if (!sourceBlob && audioPath) {
+          const signed = await getSignedMediaUrl(audioPath);
+          if (cancelled) return;
+          if (signed) {
+            setLoaded({ key: sourceKey, url: signed, status: 'ready', duration: metaDuration });
+            setIsPlaying(false);
+            setCurrentTime(0);
+            return;
           }
         }
 
@@ -72,7 +93,7 @@ export default function VoiceAudioPlayer({
         URL.revokeObjectURL(createdUrl);
       }
     };
-  }, [sourceKey, audioId, blob, isDemoSample, demoAudioVariant, durationSec]);
+  }, [sourceKey, directAudioUrl, audioPath, audioId, blob, isDemoSample, demoAudioVariant, durationSec]);
 
   const status = loaded.key === sourceKey ? loaded.status : 'loading';
   const audioUrl = loaded.key === sourceKey ? loaded.url : null;

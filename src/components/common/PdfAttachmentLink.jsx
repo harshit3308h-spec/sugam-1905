@@ -5,36 +5,54 @@ import React, { useEffect, useState } from 'react';
 import { FileText, Download } from 'lucide-react';
 import { getPdfClip } from '../../utils/voiceStorage';
 import { formatFileSize } from '../../utils/imageCompress';
+import { getSignedMediaUrl } from '../../services/apiAdapter';
 
 export default function PdfAttachmentLink({
   pdfId = null,
+  pdfPath = null,
+  pdfUrl: directPdfUrl = null,
   fileName = 'document.pdf',
   sizeBytes = 0,
   label = 'Download PDF',
   unavailableLabel = 'PDF unavailable on this device.',
 }) {
-  const [loaded, setLoaded] = useState({ id: '', url: null, status: 'loading' });
+  const sourceKey = `${directPdfUrl || ''}:${pdfPath || ''}:${pdfId || ''}`;
+  const [loaded, setLoaded] = useState({ key: '', url: null, status: 'loading' });
 
   useEffect(() => {
     let cancelled = false;
     let createdUrl = null;
 
     async function load() {
-      if (!pdfId) {
-        setLoaded({ id: '', url: null, status: 'missing' });
+      if (directPdfUrl) {
+        setLoaded({ key: sourceKey, url: directPdfUrl, status: 'ready' });
+        return;
+      }
+      if (!pdfId && !pdfPath) {
+        setLoaded({ key: sourceKey, url: null, status: 'missing' });
         return;
       }
       try {
-        const stored = await getPdfClip(pdfId);
-        if (cancelled) return;
-        if (!stored?.blob) {
-          setLoaded({ id: pdfId, url: null, status: 'missing' });
-          return;
+        if (pdfId) {
+          const stored = await getPdfClip(pdfId);
+          if (cancelled) return;
+          if (stored?.blob) {
+            createdUrl = URL.createObjectURL(stored.blob);
+            setLoaded({ key: sourceKey, url: createdUrl, status: 'ready' });
+            return;
+          }
         }
-        createdUrl = URL.createObjectURL(stored.blob);
-        setLoaded({ id: pdfId, url: createdUrl, status: 'ready' });
+        if (pdfPath) {
+          const signed = await getSignedMediaUrl(pdfPath);
+          if (cancelled) return;
+          if (signed) {
+            setLoaded({ key: sourceKey, url: signed, status: 'ready' });
+            return;
+          }
+        }
+        setLoaded({ key: sourceKey, url: null, status: 'missing' });
       } catch {
-        if (!cancelled) setLoaded({ id: pdfId, url: null, status: 'missing' });
+        if (!cancelled) setLoaded({ key: sourceKey, url: null, status: 'missing' });
       }
     }
 
@@ -43,11 +61,11 @@ export default function PdfAttachmentLink({
       cancelled = true;
       if (createdUrl) URL.revokeObjectURL(createdUrl);
     };
-  }, [pdfId]);
+  }, [sourceKey, directPdfUrl, pdfPath, pdfId]);
 
-  if (!pdfId) return null;
-  const status = loaded.id === pdfId ? loaded.status : 'loading';
-  const url = loaded.id === pdfId ? loaded.url : null;
+  if (!pdfId && !pdfPath && !directPdfUrl) return null;
+  const status = loaded.key === sourceKey ? loaded.status : 'loading';
+  const url = loaded.key === sourceKey ? loaded.url : null;
 
   if (status === 'loading') return null;
 

@@ -63,6 +63,10 @@ export default function VoiceQueuePage() {
     isDevanagari,
     t,
     user,
+    backendMode,
+    officerLoading,
+    officerSyncError,
+    refreshOfficerData,
     complaints,
     surveys,
     updateComplaint,
@@ -395,6 +399,17 @@ export default function VoiceQueuePage() {
           </div>
 
           <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+            {backendMode === 'supabase' && (
+              <button
+                type="button"
+                disabled={officerLoading}
+                onClick={() => refreshOfficerData()}
+                className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-emerald-50 hover:bg-emerald-100 border-2 border-ukEmerald text-ukEmerald text-sm font-extrabold shadow-sm disabled:opacity-60"
+              >
+                <RotateCcw className={`w-4 h-4 ${officerLoading ? 'animate-spin' : ''}`} aria-hidden="true" />
+                <span>{officerLoading ? (isDevanagari ? 'लोड हो रहा...' : 'Syncing…') : (isDevanagari ? 'रीफ़्रेश करें' : 'Refresh Live')}</span>
+              </button>
+            )}
             <button
               type="button"
               onClick={handleExportCsv}
@@ -423,6 +438,11 @@ export default function VoiceQueuePage() {
         </div>
 
         {/* 3-Tab Switcher: Voice Callback Queue | Web Grievances | Analytics & Citizen Ratings */}
+        {officerSyncError && (
+          <div role="alert" className="rounded-xl bg-rose-50 border border-rose-400 px-4 py-2.5 text-xs font-bold text-rose-900">
+            {officerSyncError}
+          </div>
+        )}
         <div className="space-y-2.5">
           <div role="tablist" aria-label={vt.care.pageTitle} className="flex flex-wrap gap-2 border-b border-slate-200 pb-3">
             <button
@@ -659,19 +679,21 @@ export default function VoiceQueuePage() {
                         )}
                       </div>
 
-                      {(item.photoId || item.pdfId) && (
+                      {(item.photoId || item.photoPath || item.pdfId || item.pdfPath) && (
                         <div className="flex flex-wrap items-center gap-3">
-                          {item.photoId && (
+                          {(item.photoId || item.photoPath) && (
                             <VoicePhotoViewer
                               photoId={item.photoId}
+                              photoPath={item.photoPath}
                               sizeBytes={item.photoSizeBytes || 0}
                               vt={vt}
                               compact
                             />
                           )}
-                          {item.pdfId && (
+                          {(item.pdfId || item.pdfPath) && (
                             <PdfAttachmentLink
                               pdfId={item.pdfId}
+                              pdfPath={item.pdfPath}
                               fileName={item.attachmentName || `${item.id}.pdf`}
                               sizeBytes={item.pdfSizeBytes || 0}
                               label={t.grievanceExtra.pdfDownloadLabel}
@@ -1049,6 +1071,7 @@ export default function VoiceQueuePage() {
 
                       <VoiceAudioPlayer
                         audioId={item.audioId}
+                        audioPath={item.audioPath}
                         isDemoSample={Boolean(item.isDemoSample)}
                         demoAudioVariant={item.demoAudioVariant || 'water'}
                         durationSec={item.audioDurationSec || 0}
@@ -1056,11 +1079,12 @@ export default function VoiceQueuePage() {
                         compact
                       />
 
-                      {(item.photoId || item.location) && (
+                      {(item.photoId || item.photoPath || item.location) && (
                         <div className="flex flex-wrap items-center gap-3">
-                          {item.photoId && (
+                          {(item.photoId || item.photoPath) && (
                             <VoicePhotoViewer
                               photoId={item.photoId}
+                              photoPath={item.photoPath}
                               sizeBytes={item.photoSizeBytes || 0}
                               vt={vt}
                               compact

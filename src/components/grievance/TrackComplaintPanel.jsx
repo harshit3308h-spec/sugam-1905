@@ -28,6 +28,8 @@ import { getBlockDisplay, getSlaStatus } from '../../data/uttarakhandLocations';
 import { VOICE_TRANSLATIONS } from '../../data/voiceTranslations';
 import { isSameMobileLast4, maskPhone } from '../../utils/shareLink';
 import { isSpeechSupported, speakText } from '../../utils/speech';
+import { isSupabaseConfigured } from '../../services/supabaseClient';
+import { trackComplaintRemote, reopenComplaintRemote } from '../../services/apiAdapter';
 import VoiceAudioPlayer from '../voice/VoiceAudioPlayer';
 import VoicePhotoViewer from '../voice/VoicePhotoViewer';
 import PdfAttachmentLink from '../common/PdfAttachmentLink';
@@ -49,6 +51,8 @@ export default function TrackComplaintPanel() {
   const [last4Input, setLast4Input] = useState('');
   const [verifiedIds, setVerifiedIds] = useState(() => new Set());
   const [verifyError, setVerifyError] = useState('');
+  const [remoteState, setRemoteState] = useState({ id: '', status: 'idle', complaint: null }); // 'idle'|'loading'|'ok'|'verification_required'|'locked'|'not_found'
+  const [reopenBusy, setReopenBusy] = useState(false);
 
   const [reopenOpen, setReopenOpen] = useState(false);
   const [reopenReason, setReopenReason] = useState('');
@@ -61,11 +65,50 @@ export default function TrackComplaintPanel() {
     setVerifyError('');
     setReopenOpen(false);
     setReopenReason('');
+    if (remoteState.id !== trackedId) {
+      setRemoteState({ id: '', status: 'idle', complaint: null });
+    }
   }
 
   const sampleChips = complaints.filter((c) => Boolean(c.isDemoSample));
 
-  const handleTrackSearch = (e) => {
+  const runRemoteLookup = async (ticketId, last4 = '') => {
+    const upper = String(ticketId || '').trim().toUpperCase();
+    if (!isSupabaseConfigured || !upper) return;
+    setRemoteState({ id: upper, status: 'loading', complaint: null });
+    const res = await trackComplaintRemote(upper, last4);
+    if (res.status === 'ok' && res.complaint) {
+      setRemoteState({ id: upper, status: 'ok', complaint: res.complaint });
+      setVerifiedIds((prev) => new Set(prev).add(res.complaint.id));
+      setVerifyError('');
+    } else if (res.status === 'verification_required') {
+      setRemoteState({ id: upper, status: 'verification_required', complaint: null });
+      setVerifyError('');
+    } else if (res.status === 'invalid_last4') {
+      setRemoteState({ id: upper, status: 'verification_required', complaint: null });
+      setVerifyError(
+        `${t.grievanceExtra.verifyGateError}${
+          typeof res.remainingAttempts === 'number'
+            ? ` (${res.remainingAttempts} attempt(s) left)`
+            : ''
+        }`
+      );
+    } else if (res.status === 'locked') {
+      setRemoteState({ id: upper, status: 'locked', complaint: null });
+      setVerifyError(
+        isDevanagari
+          ? 'बहुत अधिक गलत प्रयास। कृपया 15 मिनट बाद पुनः प्रयास करें।'
+          : 'Too many wrong attempts. This ticket lookup is temporarily locked for 15 minutes.'
+      );
+    } else if (res.status === 'not_found') {
+      setRemoteState({ id: upper, status: 'not_found', complaint: null });
+    } else {
+      // Offline / unreachable — fall back seamlessly to local state
+      setRemoteState({ id: '', status: 'idle', complaint: null });
+    }
+  };
+
+  const handleTrackSearch = async (e) => {
     e.preventDefault();
     setVerifyError('');
     const rawQuery = trackInput.trim();
@@ -73,6 +116,13 @@ export default function TrackComplaintPanel() {
 
     const lowerQuery = rawQuery.toLowerCase();
     const found = complaints.find((c) => c.id.toLowerCase() === lowerQuery);
+    const targetId = found ? found.id : rawQuery.toUpperCase();
+    setTrackedId(targetId);
+
+    if (isSupabaseConfigured) {
+      await runRemoteLookup(targetId, last4Input.trim());
+      return;
+    }
 
     if (found && !found.isDemoSample && last4Input.trim().length === 4) {
       if (isSameMobileLast4(found.mobile, last4Input)) {
@@ -81,19 +131,48 @@ export default function TrackComplaintPanel() {
         setVerifyError(t.grievanceExtra.verifyGateError);
       }
     }
-    setTrackedId(found ? found.id : rawQuery);
   };
 
-  const activeComplaint = complaints.find(
+  const localMatch = complaints.find(
     (c) => c.id.toLowerCase() === trackedId.toLowerCase()
   );
+  const usingRemoteMatch =
+    isSupabaseConfigured &&
+    remoteState.id.toLowerCase() === trackedId.toLowerCase() &&
+    remoteState.status === 'ok' &&
+    remoteState.complaint;
+  const activeComplaint = usingRemoteMatch ? remoteState.complaint : localMatch;
+
+  const isRemoteLocked =
+    isSupabaseConfigured &&
+    remoteState.id.toLowerCase() === trackedId.toLowerCase() &&
+    remoteState.status === 'locked';
+  const isRemoteGate =
+    isSupabaseConfigured &&
+    remoteState.id.toLowerCase() === trackedId.toLowerCase() &&
+    remoteState.status === 'verification_required';
+  const isRemoteLoading =
+    isSupabaseConfigured &&
+    remoteState.id.toLowerCase() === trackedId.toLowerCase() &&
+    remoteState.status === 'loading';
 
   const isUnlocked = Boolean(
-    activeComplaint && (activeComplaint.isDemoSample || verifiedIds.has(activeComplaint.id))
+    !isRemoteLocked &&
+      !isRemoteGate &&
+      activeComplaint &&
+      (usingRemoteMatch || activeComplaint.isDemoSample || verifiedIds.has(activeComplaint.id))
   );
 
-  const handleVerifyGate = (e) => {
+  const handleVerifyGate = async (e) => {
     e.preventDefault();
+    const targetId = activeComplaint?.id || trackedId;
+    if (!targetId) return;
+
+    if (isSupabaseConfigured) {
+      await runRemoteLookup(targetId, last4Input.trim());
+      return;
+    }
+
     if (!activeComplaint) return;
     if (isSameMobileLast4(activeComplaint.mobile, last4Input)) {
       setVerifiedIds((prev) => new Set(prev).add(activeComplaint.id));
@@ -210,7 +289,11 @@ export default function TrackComplaintPanel() {
       </div>
 
       {/* Complaint Detail / Privacy Gate / Not Found */}
-      {activeComplaint && !isUnlocked ? (
+      {isRemoteLoading ? (
+        <div role="status" className="bg-white rounded-2xl border border-ukBorder p-8 text-center text-sm font-bold text-ukNavy">
+          {isDevanagari ? 'सर्वर से स्थिति लोड हो रही है…' : 'Fetching ticket status from Supabase…'}
+        </div>
+      ) : (isRemoteGate || isRemoteLocked || (activeComplaint && !isUnlocked)) ? (
         <form
           onSubmit={handleVerifyGate}
           className="bg-white rounded-2xl border-2 border-ukNavy p-6 shadow-sm space-y-4 max-w-xl"
@@ -223,7 +306,7 @@ export default function TrackComplaintPanel() {
               <h3 className="text-base font-extrabold text-ukNavy">{t.grievanceExtra.verifyGateTitle}</h3>
               <p className="text-xs sm:text-sm text-slate-700 mt-0.5">
                 {t.grievanceExtra.verifyGateText}{' '}
-                <strong className="font-mono text-ukSaffron">{activeComplaint.id}</strong>.
+                <strong className="font-mono text-ukSaffron">{activeComplaint?.id || trackedId}</strong>.
               </p>
             </div>
           </div>
@@ -234,30 +317,32 @@ export default function TrackComplaintPanel() {
             </p>
           )}
 
-          <div className="flex flex-col sm:flex-row gap-2.5">
-            <label htmlFor="gate-last4-input" className="sr-only">
-              {t.grievanceExtra.verifyLast4Label}
-            </label>
-            <input
-              id="gate-last4-input"
-              type="text"
-              inputMode="numeric"
-              maxLength={4}
-              value={last4Input}
-              onChange={(e) => {
-                setLast4Input(e.target.value.replace(/\D/g, '').slice(0, 4));
-                if (verifyError) setVerifyError('');
-              }}
-              placeholder={t.grievanceExtra.verifyLast4Placeholder}
-              className="flex-1 rounded-xl border border-ukBorder bg-white px-3.5 py-2.5 text-sm font-mono text-slate-900"
-            />
-            <button
-              type="submit"
-              className="px-5 py-2.5 rounded-xl bg-ukNavy hover:bg-ukNavyDark text-white text-sm font-bold shrink-0"
-            >
-              {t.grievanceExtra.verifyGateBtn}
-            </button>
-          </div>
+          {!isRemoteLocked && (
+            <div className="flex flex-col sm:flex-row gap-2.5">
+              <label htmlFor="gate-last4-input" className="sr-only">
+                {t.grievanceExtra.verifyLast4Label}
+              </label>
+              <input
+                id="gate-last4-input"
+                type="text"
+                inputMode="numeric"
+                maxLength={4}
+                value={last4Input}
+                onChange={(e) => {
+                  setLast4Input(e.target.value.replace(/\D/g, '').slice(0, 4));
+                  if (verifyError) setVerifyError('');
+                }}
+                placeholder={t.grievanceExtra.verifyLast4Placeholder}
+                className="flex-1 rounded-xl border border-ukBorder bg-white px-3.5 py-2.5 text-sm font-mono text-slate-900"
+              />
+              <button
+                type="submit"
+                className="px-5 py-2.5 rounded-xl bg-ukNavy hover:bg-ukNavyDark text-white text-sm font-bold shrink-0"
+              >
+                {t.grievanceExtra.verifyGateBtn}
+              </button>
+            </div>
+          )}
         </form>
       ) : activeComplaint ? (() => {
         const displaySubject =
@@ -277,8 +362,19 @@ export default function TrackComplaintPanel() {
           );
         };
 
-        const handleReopenSubmit = (e) => {
+        const handleReopenSubmit = async (e) => {
           e.preventDefault();
+          if (usingRemoteMatch && !activeComplaint.isDemoSample && last4Input.trim().length === 4) {
+            setReopenBusy(true);
+            try {
+              const res = await reopenComplaintRemote(activeComplaint.id, last4Input.trim(), reopenReason);
+              if (res.status === 'ok' && res.complaint) {
+                setRemoteState({ id: activeComplaint.id, status: 'ok', complaint: res.complaint });
+              }
+            } finally {
+              setReopenBusy(false);
+            }
+          }
           reopenComplaint(activeComplaint.id, reopenReason);
           setReopenOpen(false);
           setReopenReason('');
@@ -350,6 +446,8 @@ export default function TrackComplaintPanel() {
                     </div>
                     <VoiceAudioPlayer
                       audioId={activeComplaint.audioId}
+                      audioPath={activeComplaint.audioPath}
+                      audioUrl={activeComplaint.audioSignedUrl}
                       isDemoSample={Boolean(activeComplaint.isDemoSample)}
                       demoAudioVariant={activeComplaint.demoAudioVariant || 'water'}
                       durationSec={activeComplaint.audioDurationSec || 0}
@@ -359,7 +457,7 @@ export default function TrackComplaintPanel() {
                   </div>
                 )}
 
-                {(activeComplaint.photoId || activeComplaint.pdfId || activeComplaint.location || activeComplaint.urgency === 'urgent' || activeComplaint.urgency === 'many') && (
+                {(activeComplaint.photoId || activeComplaint.photoPath || activeComplaint.photoSignedUrl || activeComplaint.pdfId || activeComplaint.pdfPath || activeComplaint.pdfSignedUrl || activeComplaint.location || activeComplaint.urgency === 'urgent' || activeComplaint.urgency === 'many') && (
                   <div className="flex flex-wrap items-center gap-2 pt-1">
                     {activeComplaint.urgency === 'urgent' && (
                       <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-extrabold bg-rose-100 text-rose-900 border border-rose-700">
@@ -373,17 +471,21 @@ export default function TrackComplaintPanel() {
                         <span>{vt.record.urgencyMany}</span>
                       </span>
                     )}
-                    {activeComplaint.photoId && (
+                    {(activeComplaint.photoId || activeComplaint.photoPath || activeComplaint.photoSignedUrl) && (
                       <VoicePhotoViewer
                         photoId={activeComplaint.photoId}
+                        photoPath={activeComplaint.photoPath}
+                        photoUrl={activeComplaint.photoSignedUrl}
                         sizeBytes={activeComplaint.photoSizeBytes || 0}
                         vt={vt}
                         compact
                       />
                     )}
-                    {activeComplaint.pdfId && (
+                    {(activeComplaint.pdfId || activeComplaint.pdfPath || activeComplaint.pdfSignedUrl) && (
                       <PdfAttachmentLink
                         pdfId={activeComplaint.pdfId}
+                        pdfPath={activeComplaint.pdfPath}
+                        pdfUrl={activeComplaint.pdfSignedUrl}
                         fileName={activeComplaint.attachmentName || `${activeComplaint.id}.pdf`}
                         sizeBytes={activeComplaint.pdfSizeBytes || 0}
                         label={t.grievanceExtra.pdfDownloadLabel}
@@ -429,12 +531,13 @@ export default function TrackComplaintPanel() {
                   <Clock className="w-3.5 h-3.5 text-ukEmerald" aria-hidden="true" />
                   <strong>{t.grievanceExtra.metaFiled}</strong> {displayFiledDate}
                 </p>
-                {activeComplaint.mobile && (
+                {(activeComplaint.maskedMobile || activeComplaint.mobile) && (
                   <p className="font-mono text-[11px]">
-                    <strong>{t.grievanceExtra.maskedMobileLabel}</strong> {maskPhone(activeComplaint.mobile)}
+                    <strong>{t.grievanceExtra.maskedMobileLabel}</strong>{' '}
+                    {activeComplaint.maskedMobile || maskPhone(activeComplaint.mobile)}
                   </p>
                 )}
-                {activeComplaint.attachmentName && !activeComplaint.photoId && !activeComplaint.pdfId && (
+                {activeComplaint.attachmentName && !activeComplaint.photoId && !activeComplaint.photoPath && !activeComplaint.pdfId && !activeComplaint.pdfPath && (
                   <p className="flex items-center gap-1.5 flex-wrap">
                     <Paperclip className="w-3.5 h-3.5 text-ukSaffron" aria-hidden="true" />
                     <strong>{t.grievanceExtra.metaAttachment}</strong>{' '}
@@ -571,7 +674,8 @@ export default function TrackComplaintPanel() {
                   <div className="flex gap-2">
                     <button
                       type="submit"
-                      className="px-4 py-2 rounded-lg bg-rose-700 hover:bg-rose-800 text-white text-xs font-bold"
+                      disabled={reopenBusy}
+                      className="px-4 py-2 rounded-lg bg-rose-700 hover:bg-rose-800 text-white text-xs font-bold disabled:opacity-60"
                     >
                       {t.grievanceExtra.reopenSubmitBtn}
                     </button>

@@ -12,9 +12,9 @@ function productionCspPlugin() {
         "script-src 'self'",
         "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
         "font-src 'self' data: https://fonts.gstatic.com",
-        "img-src 'self' data: blob:",
-        "media-src 'self' data: blob:",
-        "connect-src 'self'",
+        "img-src 'self' data: blob: https://*.supabase.co",
+        "media-src 'self' data: blob: https://*.supabase.co",
+        "connect-src 'self' https://*.supabase.co wss://*.supabase.co",
         "worker-src 'self' blob:",
         "manifest-src 'self'",
         "object-src 'none'",
@@ -51,5 +51,9 @@ export default defineConfig({
     environment: 'happy-dom',
     setupFiles: './src/test/setup.js',
     globals: true,
+    env: {
+      VITE_SUPABASE_URL: '',
+      VITE_SUPABASE_PUBLISHABLE_KEY: '',
+    },
   },
 });

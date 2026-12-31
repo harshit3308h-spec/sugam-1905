@@ -409,8 +409,11 @@ export default function RegisterComplaintForm() {
       },
     };
 
-    addComplaint(newRecord);
-    setSubmittedComplaint(newRecord);
+    const syncRes = await addComplaint(newRecord, {
+      photoBlob: photoAttachment?.blob || null,
+      pdfFile: pdfAttachment?.file || null,
+    });
+    setSubmittedComplaint({ ...newRecord, synced: Boolean(syncRes?.synced) });
     clearAttachment();
     setStep(1);
     setFormData(EMPTY_FORM);
@@ -481,6 +484,21 @@ export default function RegisterComplaintForm() {
                 </p>
                 <p className="text-[11px] font-semibold text-ukNavy mt-1">
                   {t.grievanceExtra.trackHintAfterFile}
+                </p>
+                <p className="text-[11px] font-bold mt-1">
+                  {submittedComplaint.synced ? (
+                    <span className="text-ukEmerald">
+                      {isDevanagari
+                        ? '✓ क्लाउड (मुंबई ap-south-1) पर सुरक्षित सिंक हो गई'
+                        : '✓ Synced to cloud (Supabase Mumbai ap-south-1)'}
+                    </span>
+                  ) : (
+                    <span className="text-slate-600">
+                      {isDevanagari
+                        ? 'इस ब्राउज़र में स्थानीय रूप से सहेजी गई'
+                        : 'Saved locally in this browser'}
+                    </span>
+                  )}
                 </p>
               </div>
             </div>

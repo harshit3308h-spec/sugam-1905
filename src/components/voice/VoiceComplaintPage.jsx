@@ -225,8 +225,11 @@ export default function VoiceComplaintPage() {
       },
     };
 
-    addComplaint(record);
-    setSubmittedRecord(record);
+    const syncRes = await addComplaint(record, {
+      audioBlob: blob,
+      photoBlob: photo?.blob || null,
+    });
+    setSubmittedRecord({ ...record, synced: Boolean(syncRes?.synced) });
     // Clear phone number immediately for shared village/kiosk phone privacy
     setPhone('');
     setDeptId(null);
