@@ -1,53 +1,42 @@
-// Stylized QR graphic for the WhatsApp 1905 Citizen Bot (shared by Hero and WhatsAppModal).
+// Scannable vector QR code for the official CM Helpline 1905 WhatsApp Bot (shared by Hero and WhatsAppModal).
 
 import React from 'react';
+import QRCode from 'qrcode';
 import { useApp } from '../../context/AppContext';
+import { WHATSAPP_BOT_URL } from '../../utils/shareLink';
 
-export default function WhatsAppQR({ size = 'w-20 h-20' }) {
+const QR_MARGIN = 2;
+const QR_DATA = QRCode.create(WHATSAPP_BOT_URL, { errorCorrectionLevel: 'M' });
+const MODULE_COUNT = QR_DATA.modules.size;
+const VIEWBOX_SIZE = MODULE_COUNT + QR_MARGIN * 2;
+
+const QR_PATH_D = (() => {
+  const parts = [];
+  for (let row = 0; row < MODULE_COUNT; row += 1) {
+    for (let col = 0; col < MODULE_COUNT; col += 1) {
+      if (QR_DATA.modules.get(row, col)) {
+        parts.push(`M${col + QR_MARGIN},${row + QR_MARGIN}h1v1h-1z`);
+      }
+    }
+  }
+  return parts.join('');
+})();
+
+export default function WhatsAppQR({ size = 'w-24 h-24' }) {
   const { t } = useApp();
 
   return (
-    <svg
-      viewBox="0 0 100 100"
-      className={`${size} bg-white p-1.5 rounded-lg border border-ukBorder shrink-0`}
-      role="img"
-      aria-label={t.common.whatsappQrAlt}
-    >
-      <rect width="100" height="100" fill="#FFFFFF" />
-      {/* Top-left finder */}
-      <rect x="6" y="6" width="24" height="24" fill="none" stroke="#0F2942" strokeWidth="5" />
-      <rect x="13" y="13" width="10" height="10" fill="#0F2942" />
-      {/* Top-right finder */}
-      <rect x="70" y="6" width="24" height="24" fill="none" stroke="#0F2942" strokeWidth="5" />
-      <rect x="77" y="13" width="10" height="10" fill="#0F2942" />
-      {/* Bottom-left finder */}
-      <rect x="6" y="70" width="24" height="24" fill="none" stroke="#0F2942" strokeWidth="5" />
-      <rect x="13" y="77" width="10" height="10" fill="#0F2942" />
-      {/* Data matrix pattern */}
-      <rect x="38" y="8" width="6" height="6" fill="#0F2942" />
-      <rect x="50" y="8" width="6" height="12" fill="#0F2942" />
-      <rect x="38" y="20" width="12" height="6" fill="#0F2942" />
-      <rect x="58" y="22" width="6" height="10" fill="#0F2942" />
-      <rect x="8" y="38" width="12" height="6" fill="#0F2942" />
-      <rect x="24" y="42" width="8" height="8" fill="#0F2942" />
-      <rect x="8" y="52" width="8" height="10" fill="#0F2942" />
-      <rect x="22" y="56" width="10" height="6" fill="#0F2942" />
-      {/* Center 1905 emerald emblem */}
-      <rect x="38" y="38" width="24" height="24" rx="4" fill="#047857" />
-      <text x="50" y="53" textAnchor="middle" fill="#FFFFFF" fontSize="9" fontWeight="bold" fontFamily="sans-serif">
-        1905
-      </text>
-      {/* Right & bottom data */}
-      <rect x="68" y="38" width="8" height="8" fill="#0F2942" />
-      <rect x="82" y="38" width="10" height="6" fill="#0F2942" />
-      <rect x="70" y="52" width="14" height="6" fill="#0F2942" />
-      <rect x="88" y="50" width="6" height="14" fill="#0F2942" />
-      <rect x="38" y="70" width="8" height="8" fill="#0F2942" />
-      <rect x="52" y="70" width="10" height="6" fill="#0F2942" />
-      <rect x="40" y="84" width="14" height="8" fill="#0F2942" />
-      <rect x="60" y="80" width="8" height="12" fill="#0F2942" />
-      <rect x="74" y="72" width="10" height="10" fill="#0F2942" />
-      <rect x="86" y="84" width="8" height="8" fill="#0F2942" />
-    </svg>
+    <div className="qr-keep-light bg-white p-1.5 rounded-lg border-2 border-ukNavy/20 shrink-0 shadow-sm">
+      <svg
+        viewBox={`0 0 ${VIEWBOX_SIZE} ${VIEWBOX_SIZE}`}
+        shapeRendering="crispEdges"
+        className={`${size} block`}
+        role="img"
+        aria-label={t.common.whatsappQrAlt}
+      >
+        <rect width={VIEWBOX_SIZE} height={VIEWBOX_SIZE} fill="#FFFFFF" />
+        <path d={QR_PATH_D} fill="#0F2942" />
+      </svg>
+    </div>
   );
 }

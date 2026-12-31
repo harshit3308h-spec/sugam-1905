@@ -294,7 +294,7 @@ export default function Hero() {
               onClick={() => setActiveModal({ type: 'whatsapp' })}
               className="w-full text-left bg-emerald-50 hover:bg-emerald-100/80 border-2 border-ukEmerald rounded-2xl p-4 shadow-sm flex items-center gap-4 transition-all group"
             >
-              <WhatsAppQR size="w-20 h-20" />
+              <WhatsAppQR size="w-24 h-24" />
               <div className="flex-1 min-w-0">
                 <div className="inline-flex items-center gap-1.5 text-xs font-extrabold text-ukEmerald uppercase tracking-wide mb-1">
                   <MessageCircle className="w-4 h-4 fill-ukEmerald text-white" aria-hidden="true" />

@@ -26,7 +26,7 @@ npm run build
 ## Project Structure
 - `src/data/` — Service list & official links (`services.js`), districts & sample complaints (`complaints.js`), sample certificates (`certificates.js`), and all 5 languages (`translations.js`).
 - `src/context/AppContext.jsx` — Shared state (language, accessibility toggles, login, complaints, surveys, active popup).
-- `src/components/common/` — Reusable SVG graphics (`UttarakhandEmblem`, `WhatsAppQR`).
+- `src/components/common/` — Official emblem SVG (`UttarakhandEmblem`) and scannable CM Helpline 1905 WhatsApp QR (`WhatsAppQR`, generated via `qrcode`).
 - `src/components/layout/` — `AccessibilityBar`, `Header`, and `Footer`.
 - `src/components/hero/` — `Hero` banner, live search dropdown, quick actions, and CM card.
 - `src/components/services/` — `ServicesSection` pillar tabs and 15 service cards.

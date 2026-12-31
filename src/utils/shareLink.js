@@ -44,6 +44,12 @@ export function buildWhatsAppShareUrl(messageText) {
   return `https://wa.me/?text=${encodeURIComponent(messageText)}`;
 }
 
+// Official Uttarakhand CM Helpline 1905 WhatsApp Bot (normalized with India country code 91).
+export const WHATSAPP_BOT_PHONE = '917302254182';
+export const WHATSAPP_BOT_DISPLAY = '+91 73022 54182';
+export const WHATSAPP_BOT_PREFILL = 'Hi';
+export const WHATSAPP_BOT_URL = `https://wa.me/${WHATSAPP_BOT_PHONE}?text=${encodeURIComponent(WHATSAPP_BOT_PREFILL)}`;
+
 export function isValidIndianMobile(digits = '') {
   return /^[6-9]\d{9}$/.test(String(digits).trim());
 }
