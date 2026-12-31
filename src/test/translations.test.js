@@ -29,4 +29,11 @@ describe('5-language translation key parity', () => {
       expect([...langKeys].filter((k) => !enKeys.has(k))).toEqual([]);
     }
   });
+
+  it('does not advertise removed 10-digit mobile tracking in FAQ or trackPlaceholder', () => {
+    for (const code of ['en', 'hi', 'gar', 'kum', 'jau']) {
+      expect(TRANSLATIONS[code].grievance.trackPlaceholder).not.toMatch(/or Mobile Number|या मोबाइल नंबर/i);
+      expect(TRANSLATIONS[code].infoModal.faqList[1].a).not.toMatch(/or 10-digit mobile number|या 10 अंकों का मोबाइल नंबर/i);
+    }
+  });
 });

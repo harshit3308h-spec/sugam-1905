@@ -24,6 +24,7 @@ import {
   Lock,
   Download,
   BarChart3,
+  FileText,
 } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import { LANGUAGES } from '../../data/translations';
@@ -39,9 +40,11 @@ import {
   formatPhoneDisplay,
   formatDuration,
   escapeCsvCell,
+  maskPhone,
 } from '../../utils/shareLink';
 import VoiceAudioPlayer from '../voice/VoiceAudioPlayer';
 import VoicePhotoViewer from '../voice/VoicePhotoViewer';
+import PdfAttachmentLink from '../common/PdfAttachmentLink';
 import AnalyticsDashboard from './AnalyticsDashboard';
 
 const URGENCY_RANK = { urgent: 0, many: 1, one: 2 };
@@ -73,8 +76,9 @@ export default function VoiceQueuePage() {
 
   const vt = VOICE_TRANSLATIONS[lang] || VOICE_TRANSLATIONS.en;
 
-  const [activeTab, setActiveTab] = useState('queue'); // 'queue' | 'analytics'
+  const [activeTab, setActiveTab] = useState('queue'); // 'queue' | 'web' | 'analytics'
   const [statusFilter, setStatusFilter] = useState('all');
+  const [webStageFilter, setWebStageFilter] = useState('all');
   const [deptFilter, setDeptFilter] = useState('all');
   const [urgencyFilter, setUrgencyFilter] = useState('all');
   const [districtFilter, setDistrictFilter] = useState('all');
@@ -83,21 +87,20 @@ export default function VoiceQueuePage() {
   const [noteDrafts, setNoteDrafts] = useState({});
   const [savedNoticeId, setSavedNoticeId] = useState(null);
   const [confirmDeleteId, setConfirmDeleteId] = useState(null);
+  const [includeUnmaskedCsv, setIncludeUnmaskedCsv] = useState(false);
 
   const isOfficer = user?.role === 'officer';
   const officerDeptScope = user?.departmentScope || 'all';
   const officerDistrictScope = user?.districtScope || 'all';
+  const isNodalOfficer = officerDistrictScope === 'all';
 
-  // Scoped complaints for both queue and analytics
+  // Scoped complaints for voice queue, web grievances, and analytics.
+  // Unassigned 'Confirm on Call' voice complaints stay scoped to Nodal (all-district) officers to avoid cross-district PII leakage.
   const scopedAllComplaints = useMemo(() => {
     if (!isOfficer) return [];
     return complaints.filter((c) => {
       if (officerDeptScope !== 'all' && c.categoryId !== officerDeptScope) return false;
-      if (
-        officerDistrictScope !== 'all' &&
-        c.district !== 'Confirm on Call' &&
-        c.district !== officerDistrictScope
-      ) {
+      if (officerDistrictScope !== 'all' && c.district !== officerDistrictScope) {
         return false;
       }
       return true;
@@ -108,6 +111,34 @@ export default function VoiceQueuePage() {
     () => scopedAllComplaints.filter((c) => c.source === 'voice'),
     [scopedAllComplaints]
   );
+
+  const webComplaints = useMemo(
+    () => scopedAllComplaints.filter((c) => c.source !== 'voice'),
+    [scopedAllComplaints]
+  );
+
+  const filteredWeb = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return webComplaints
+      .filter((item) => {
+        if (webStageFilter !== 'all' && String(item.stage) !== webStageFilter) return false;
+        if (deptFilter !== 'all' && item.categoryId !== deptFilter) return false;
+        if (districtFilter !== 'all' && item.district !== districtFilter) return false;
+        if (q) {
+          const hit =
+            item.id.toLowerCase().includes(q) ||
+            (item.subject || '').toLowerCase().includes(q) ||
+            (item.mobile || '').includes(q.replace(/\D/g, '') || q);
+          if (!hit) return false;
+        }
+        return true;
+      })
+      .sort((a, b) => (b.filedAt || '').localeCompare(a.filedAt || ''));
+  }, [webComplaints, webStageFilter, deptFilter, districtFilter, search]);
+
+  const webTotalPages = Math.max(1, Math.ceil(filteredWeb.length / PAGE_SIZE));
+  const safeWebPage = Math.min(page, webTotalPages);
+  const paginatedWeb = filteredWeb.slice((safeWebPage - 1) * PAGE_SIZE, safeWebPage * PAGE_SIZE);
 
   const hasDemoEntries = voiceComplaints.some((c) => c.isDemoSample);
 
@@ -192,15 +223,26 @@ export default function VoiceQueuePage() {
   };
 
   const handleSaveNote = (item) => {
-    const draft = (noteDrafts[item.id] ?? item.officerNote ?? '').trim();
+    const fallbackNote = isDevanagari && item.hi?.officerNote ? item.hi.officerNote : (item.officerNote || '');
+    const draft = (noteDrafts[item.id] ?? fallbackNote).trim();
+    if (!draft) return;
+
+    const patch = isDevanagari
+      ? {
+          hi: item.hi
+            ? { ...item.hi, officerNote: draft }
+            : {
+                subject: item.subject,
+                description: item.description,
+                filedDate: item.filedDate,
+                officerNote: draft,
+              },
+        }
+      : { officerNote: draft };
+
     updateComplaint(
       item.id,
-      {
-        officerNote: draft || item.officerNote,
-        hi: item.hi
-          ? { ...item.hi, officerNote: draft || item.hi.officerNote }
-          : undefined,
-      },
+      patch,
       `${user.name} (${user.identifier})`
     );
     setSavedNoticeId(item.id);
@@ -209,10 +251,22 @@ export default function VoiceQueuePage() {
     }, 2000);
   };
 
+  const handleWebStageChange = (item, nextStageNum) => {
+    updateComplaint(
+      item.id,
+      { stage: Number(nextStageNum) },
+      `${user.name} (${user.identifier})`
+    );
+  };
+
   const handleExportCsv = () => {
+    const isWebTab = activeTab === 'web';
+    const exportRows = isWebTab ? filteredWeb : filtered;
+    const exportUnmasked = isNodalOfficer && includeUnmaskedCsv;
     const headers = [
       'Ticket ID',
-      'Status',
+      'Source',
+      'Status / Stage',
       'Urgency',
       'Department',
       'District',
@@ -223,18 +277,19 @@ export default function VoiceQueuePage() {
       'Escalation',
       'Officer Note',
     ];
-    const rows = filtered.map((item) => [
+    const rows = exportRows.map((item) => [
       item.id,
-      item.callbackStatus,
+      item.source || 'web',
+      item.source === 'voice' ? item.callbackStatus : `stage_${item.stage}`,
       item.urgency || 'one',
       item.department,
       item.district,
-      item.mobile,
-      item.voiceLang || '',
+      exportUnmasked ? item.mobile : maskPhone(item.mobile),
+      item.voiceLang || 'web',
       item.filedDate,
       item.slaDueAt || '',
       item.escalationLevel || 'L1',
-      item.officerNote || '',
+      isDevanagari && item.hi?.officerNote ? item.hi.officerNote : (item.officerNote || ''),
     ]);
     const csvLines = [headers, ...rows]
       .map((row) => row.map((cell) => escapeCsvCell(cell)).join(','))
@@ -243,7 +298,7 @@ export default function VoiceQueuePage() {
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
     link.href = url;
-    link.download = `sugam-1905-voice-queue-${new Date().toISOString().slice(0, 10)}.csv`;
+    link.download = `sugam-1905-${isWebTab ? 'web-grievances' : 'voice-queue'}-${new Date().toISOString().slice(0, 10)}.csv`;
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
@@ -309,10 +364,14 @@ export default function VoiceQueuePage() {
   }`;
 
   const handleTabKeyDown = (e, currentTab) => {
+    const order = ['queue', 'web', 'analytics'];
+    const idx = order.indexOf(currentTab);
     if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
       e.preventDefault();
-      const next = currentTab === 'queue' ? 'analytics' : 'queue';
+      const nextIdx = e.key === 'ArrowRight' ? (idx + 1) % order.length : (idx - 1 + order.length) % order.length;
+      const next = order[nextIdx];
       setActiveTab(next);
+      setPage(1);
       document.getElementById(`care-tab-${next}`)?.focus();
     }
   };
@@ -363,45 +422,84 @@ export default function VoiceQueuePage() {
           </div>
         </div>
 
-        {/* 2-Tab Switcher: Voice Callback Queue | Analytics & Citizen Ratings */}
-        <div role="tablist" aria-label={vt.care.pageTitle} className="flex flex-wrap gap-2 border-b border-slate-200 pb-3">
-          <button
-            id="care-tab-queue"
-            type="button"
-            role="tab"
-            aria-selected={activeTab === 'queue'}
-            aria-controls="care-panel-queue"
-            tabIndex={activeTab === 'queue' ? 0 : -1}
-            onClick={() => setActiveTab('queue')}
-            onKeyDown={(e) => handleTabKeyDown(e, 'queue')}
-            className={`inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-extrabold border-2 ${
-              activeTab === 'queue'
-                ? 'bg-ukNavy text-white border-ukNavy underline underline-offset-4 decoration-2'
-                : 'bg-white text-ukNavy border-ukBorder hover:bg-slate-100'
-            }`}
-          >
-            <Mic className="w-4 h-4" aria-hidden="true" />
-            <span>{vt.care.tabQueue} ({voiceComplaints.length})</span>
-          </button>
+        {/* 3-Tab Switcher: Voice Callback Queue | Web Grievances | Analytics & Citizen Ratings */}
+        <div className="space-y-2.5">
+          <div role="tablist" aria-label={vt.care.pageTitle} className="flex flex-wrap gap-2 border-b border-slate-200 pb-3">
+            <button
+              id="care-tab-queue"
+              type="button"
+              role="tab"
+              aria-selected={activeTab === 'queue'}
+              aria-controls="care-panel-queue"
+              tabIndex={activeTab === 'queue' ? 0 : -1}
+              onClick={() => {
+                setActiveTab('queue');
+                setPage(1);
+              }}
+              onKeyDown={(e) => handleTabKeyDown(e, 'queue')}
+              className={`inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-extrabold border-2 ${
+                activeTab === 'queue'
+                  ? 'bg-ukNavy text-white border-ukNavy underline underline-offset-4 decoration-2'
+                  : 'bg-white text-ukNavy border-ukBorder hover:bg-slate-100'
+              }`}
+            >
+              <Mic className="w-4 h-4" aria-hidden="true" />
+              <span>{vt.care.tabQueue} ({voiceComplaints.length})</span>
+            </button>
 
-          <button
-            id="care-tab-analytics"
-            type="button"
-            role="tab"
-            aria-selected={activeTab === 'analytics'}
-            aria-controls="care-panel-analytics"
-            tabIndex={activeTab === 'analytics' ? 0 : -1}
-            onClick={() => setActiveTab('analytics')}
-            onKeyDown={(e) => handleTabKeyDown(e, 'analytics')}
-            className={`inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-extrabold border-2 ${
-              activeTab === 'analytics'
-                ? 'bg-ukSaffron text-white border-ukSaffron underline underline-offset-4 decoration-2'
-                : 'bg-white text-ukNavy border-ukBorder hover:bg-slate-100'
-            }`}
-          >
-            <BarChart3 className="w-4 h-4" aria-hidden="true" />
-            <span>{vt.care.tabAnalytics}</span>
-          </button>
+            <button
+              id="care-tab-web"
+              type="button"
+              role="tab"
+              aria-selected={activeTab === 'web'}
+              aria-controls="care-panel-web"
+              tabIndex={activeTab === 'web' ? 0 : -1}
+              onClick={() => {
+                setActiveTab('web');
+                setPage(1);
+              }}
+              onKeyDown={(e) => handleTabKeyDown(e, 'web')}
+              className={`inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-extrabold border-2 ${
+                activeTab === 'web'
+                  ? 'bg-ukEmerald text-white border-ukEmerald underline underline-offset-4 decoration-2'
+                  : 'bg-white text-ukNavy border-ukBorder hover:bg-slate-100'
+              }`}
+            >
+              <FileText className="w-4 h-4" aria-hidden="true" />
+              <span>{vt.care.tabWebQueue} ({webComplaints.length})</span>
+            </button>
+
+            <button
+              id="care-tab-analytics"
+              type="button"
+              role="tab"
+              aria-selected={activeTab === 'analytics'}
+              aria-controls="care-panel-analytics"
+              tabIndex={activeTab === 'analytics' ? 0 : -1}
+              onClick={() => setActiveTab('analytics')}
+              onKeyDown={(e) => handleTabKeyDown(e, 'analytics')}
+              className={`inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-extrabold border-2 ${
+                activeTab === 'analytics'
+                  ? 'bg-ukSaffron text-white border-ukSaffron underline underline-offset-4 decoration-2'
+                  : 'bg-white text-ukNavy border-ukBorder hover:bg-slate-100'
+              }`}
+            >
+              <BarChart3 className="w-4 h-4" aria-hidden="true" />
+              <span>{vt.care.tabAnalytics}</span>
+            </button>
+          </div>
+
+          {isNodalOfficer && activeTab !== 'analytics' && (
+            <label className="inline-flex items-center gap-2 text-xs font-semibold text-slate-700 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={includeUnmaskedCsv}
+                onChange={(e) => setIncludeUnmaskedCsv(e.target.checked)}
+                className="h-4 w-4 rounded border-ukBorder accent-ukSaffron"
+              />
+              <span>{vt.care.exportUnmaskedLabel}</span>
+            </label>
+          )}
         </div>
 
         {activeTab === 'analytics' ? (
@@ -413,8 +511,291 @@ export default function VoiceQueuePage() {
               vt={vt}
             />
           </div>
+        ) : activeTab === 'web' ? (
+          <div id="care-panel-web" role="tabpanel" aria-labelledby="care-tab-web" className="space-y-6">
+            <div className="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm space-y-3">
+              <div className="flex flex-wrap gap-2">
+                {[
+                  { id: 'all', label: vt.care.filterAll },
+                  { id: '1', label: vt.care.stage1 },
+                  { id: '2', label: vt.care.stage2 },
+                  { id: '3', label: vt.care.stage3 },
+                  { id: '4', label: vt.care.stage4 },
+                ].map((chip) => {
+                  const active = webStageFilter === chip.id;
+                  return (
+                    <button
+                      key={chip.id}
+                      type="button"
+                      aria-pressed={active}
+                      onClick={() => {
+                        setWebStageFilter(chip.id);
+                        setPage(1);
+                      }}
+                      className={`px-3.5 py-1.5 rounded-full text-xs font-extrabold border-2 transition-colors ${
+                        active
+                          ? 'bg-ukEmerald text-white border-ukEmerald'
+                          : 'bg-slate-50 hover:bg-slate-100 text-ukNavy border-ukBorder'
+                      }`}
+                    >
+                      {chip.label}
+                    </button>
+                  );
+                })}
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+                <div className="relative">
+                  <Search className="w-4 h-4 text-slate-600 absolute left-3.5 top-1/2 -translate-y-1/2" aria-hidden="true" />
+                  <label htmlFor="care-web-search" className="sr-only">{vt.care.searchPlaceholder}</label>
+                  <input
+                    id="care-web-search"
+                    type="text"
+                    value={search}
+                    onChange={(e) => {
+                      setSearch(e.target.value);
+                      setPage(1);
+                    }}
+                    placeholder={vt.care.searchPlaceholder}
+                    className="w-full rounded-xl border border-ukBorder bg-white pl-10 pr-4 py-2.5 text-sm text-slate-900 placeholder:text-slate-600"
+                  />
+                </div>
+
+                <select
+                  aria-label={vt.care.allDepts}
+                  value={deptFilter}
+                  onChange={(e) => {
+                    setDeptFilter(e.target.value);
+                    setPage(1);
+                  }}
+                  className="rounded-xl border border-ukBorder bg-white px-3.5 py-2.5 text-sm font-bold text-ukNavy"
+                >
+                  <option value="all">{vt.care.allDepts}</option>
+                  {VOICE_DEPARTMENTS.map((d) => (
+                    <option key={d.id} value={d.id}>
+                      {vt.dept.labels[d.id]}
+                    </option>
+                  ))}
+                </select>
+
+                <select
+                  aria-label={vt.care.allDistricts}
+                  value={districtFilter}
+                  onChange={(e) => {
+                    setDistrictFilter(e.target.value);
+                    setPage(1);
+                  }}
+                  className="rounded-xl border border-ukBorder bg-white px-3.5 py-2.5 text-sm font-bold text-ukNavy"
+                >
+                  <option value="all">{vt.care.allDistricts}</option>
+                  {UTTARAKHAND_DISTRICTS.map((dist) => (
+                    <option key={dist} value={dist}>
+                      {getDistrictDisplay(dist, isDevanagari)}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            </div>
+
+            {paginatedWeb.length === 0 ? (
+              <div className="bg-white rounded-2xl border-2 border-dashed border-ukBorder p-10 text-center space-y-3">
+                <FileText className="w-10 h-10 text-slate-500 mx-auto" aria-hidden="true" />
+                <h2 className="text-lg font-extrabold text-ukNavy">{vt.care.webEmptyTitle}</h2>
+                <p className="text-sm text-slate-600 max-w-md mx-auto">{vt.care.webEmptySub}</p>
+              </div>
+            ) : (
+              <div className="space-y-4">
+                {paginatedWeb.map((item) => {
+                  const displaySubject = isDevanagari && item.hi?.subject ? item.hi.subject : item.subject;
+                  const displayDesc = isDevanagari && item.hi?.description ? item.hi.description : item.description;
+                  const displayFiledDate = isDevanagari && item.hi?.filedDate ? item.hi.filedDate : item.filedDate;
+                  const activeNote = isDevanagari && item.hi?.officerNote ? item.hi.officerNote : (item.officerNote || '');
+                  const noteValue = noteDrafts[item.id] ?? activeNote;
+
+                  return (
+                    <article
+                      key={item.id}
+                      className="bg-white rounded-2xl border-2 border-slate-200 p-4 sm:p-5 shadow-sm space-y-4"
+                    >
+                      <div className="flex flex-col md:flex-row md:items-start justify-between gap-4">
+                        <div className="min-w-0 space-y-1.5">
+                          <div className="flex items-center gap-2 flex-wrap">
+                            <span className="font-mono text-xs font-extrabold text-ukSaffron bg-orange-50 px-2 py-0.5 rounded border border-ukSaffron">
+                              {item.id}
+                            </span>
+                            <span className="px-2 py-0.5 rounded-full text-[11px] font-extrabold bg-sky-100 text-sky-900 border border-sky-700">
+                              {t.grievanceExtra.escalationLabel} {item.escalationLevel || 'L1'}
+                            </span>
+                            {renderSlaBadge(item)}
+                            {item.isDemoSample && (
+                              <span className="px-2 py-0.5 rounded-full text-[11px] font-extrabold bg-slate-200 text-slate-900 border border-slate-400">
+                                {vt.care.sampleBadge}
+                              </span>
+                            )}
+                          </div>
+                          <h2 className="text-base sm:text-lg font-extrabold text-ukNavy">{displaySubject}</h2>
+                          <p className="text-sm text-slate-700">{displayDesc}</p>
+                          <p className="text-xs text-slate-600 flex items-center gap-1.5 flex-wrap">
+                            <Clock className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                            <span>{displayFiledDate}</span>
+                            <span>• {getDistrictDisplay(item.district, isDevanagari)}</span>
+                            <span>• {getDepartmentDisplay(item.department, isDevanagari)}</span>
+                          </p>
+                        </div>
+
+                        {item.mobile && (
+                          <div className="flex items-center gap-2.5 shrink-0 bg-emerald-50 border-2 border-ukEmerald rounded-2xl p-2.5">
+                            <span className="font-mono text-sm font-extrabold text-ukNavy pl-1">
+                              {formatPhoneDisplay(item.mobile)}
+                            </span>
+                            <a
+                              href={`tel:+91${item.mobile}`}
+                              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-ukEmerald hover:bg-emerald-800 text-white text-xs font-extrabold shadow-sm"
+                            >
+                              <PhoneCall className="w-3.5 h-3.5" aria-hidden="true" />
+                              <span>{vt.care.callBackBtn}</span>
+                            </a>
+                          </div>
+                        )}
+                      </div>
+
+                      {(item.photoId || item.pdfId) && (
+                        <div className="flex flex-wrap items-center gap-3">
+                          {item.photoId && (
+                            <VoicePhotoViewer
+                              photoId={item.photoId}
+                              sizeBytes={item.photoSizeBytes || 0}
+                              vt={vt}
+                              compact
+                            />
+                          )}
+                          {item.pdfId && (
+                            <PdfAttachmentLink
+                              pdfId={item.pdfId}
+                              fileName={item.attachmentName || `${item.id}.pdf`}
+                              sizeBytes={item.pdfSizeBytes || 0}
+                              label={t.grievanceExtra.pdfDownloadLabel}
+                              unavailableLabel={t.grievanceExtra.pdfUnavailableLabel}
+                            />
+                          )}
+                        </div>
+                      )}
+
+                      <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 pt-2 border-t border-slate-100 items-end">
+                        <div className="lg:col-span-3">
+                          <label htmlFor={`web-stage-${item.id}`} className="block text-xs font-bold text-slate-600 mb-1">
+                            {vt.care.stageLabel}
+                          </label>
+                          <select
+                            id={`web-stage-${item.id}`}
+                            value={String(item.stage || 1)}
+                            onChange={(e) => handleWebStageChange(item, e.target.value)}
+                            className="w-full rounded-xl border border-ukBorder bg-white px-3 py-2 text-xs sm:text-sm font-bold text-ukNavy"
+                          >
+                            <option value="1">{vt.care.stage1}</option>
+                            <option value="2">{vt.care.stage2}</option>
+                            <option value="3">{vt.care.stage3}</option>
+                            <option value="4">{vt.care.stage4}</option>
+                          </select>
+                        </div>
+
+                        <div className="lg:col-span-6">
+                          <label htmlFor={`note-${item.id}`} className="block text-xs font-bold text-slate-600 mb-1">
+                            {vt.care.noteLabel}
+                          </label>
+                          <div className="flex gap-2">
+                            <input
+                              id={`note-${item.id}`}
+                              type="text"
+                              value={noteValue}
+                              onChange={(e) =>
+                                setNoteDrafts((prev) => ({ ...prev, [item.id]: e.target.value }))
+                              }
+                              placeholder={vt.care.notePlaceholder}
+                              className="flex-1 rounded-xl border border-ukBorder bg-white px-3 py-2 text-xs sm:text-sm text-slate-900 placeholder:text-slate-600"
+                            />
+                            <button
+                              type="button"
+                              onClick={() => handleSaveNote(item)}
+                              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-ukNavy hover:bg-ukNavyDark text-white text-xs font-bold shrink-0"
+                            >
+                              <Save className="w-3.5 h-3.5" aria-hidden="true" />
+                              <span>{savedNoticeId === item.id ? vt.care.savedBadge : vt.care.saveNoteBtn}</span>
+                            </button>
+                          </div>
+                        </div>
+
+                        <div className="lg:col-span-3 flex justify-end gap-2">
+                          {confirmDeleteId === item.id ? (
+                            <>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  deleteComplaint(item.id);
+                                  setConfirmDeleteId(null);
+                                }}
+                                className="inline-flex items-center gap-1 px-3 py-2 rounded-xl bg-rose-700 hover:bg-rose-800 text-white text-xs font-bold"
+                              >
+                                <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
+                                <span>{vt.care.confirmDeleteBtn}</span>
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => setConfirmDeleteId(null)}
+                                className="px-3 py-2 rounded-xl bg-white border border-ukBorder text-ukNavy text-xs font-bold"
+                              >
+                                {vt.care.cancelBtn}
+                              </button>
+                            </>
+                          ) : (
+                            <button
+                              type="button"
+                              onClick={() => setConfirmDeleteId(item.id)}
+                              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-rose-50 hover:bg-rose-100 border border-rose-700 text-rose-900 text-xs font-bold"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
+                              <span>{vt.care.deleteBtn}</span>
+                            </button>
+                          )}
+                        </div>
+                      </div>
+                    </article>
+                  );
+                })}
+
+                {webTotalPages > 1 && (
+                  <div className="flex items-center justify-center gap-3 pt-2">
+                    <button
+                      type="button"
+                      disabled={safeWebPage <= 1}
+                      onClick={() => setPage((p) => Math.max(1, p - 1))}
+                      className="px-4 py-2 rounded-xl border border-ukBorder bg-white text-ukNavy text-xs font-bold disabled:opacity-50"
+                    >
+                      {vt.care.prevPage}
+                    </button>
+                    <span className="text-xs font-bold text-ukNavy">
+                      {vt.care.pageLabel} {safeWebPage} / {webTotalPages}
+                    </span>
+                    <button
+                      type="button"
+                      disabled={safeWebPage >= webTotalPages}
+                      onClick={() => setPage((p) => Math.min(webTotalPages, p + 1))}
+                      className="px-4 py-2 rounded-xl border border-ukBorder bg-white text-ukNavy text-xs font-bold disabled:opacity-50"
+                    >
+                      {vt.care.nextPage}
+                    </button>
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
         ) : (
           <div id="care-panel-queue" role="tabpanel" aria-labelledby="care-tab-queue" className="space-y-6">
+            {!isNodalOfficer && (
+              <div className="rounded-2xl bg-amber-50 border border-amber-400 px-4 py-3 text-xs sm:text-sm font-semibold text-amber-950">
+                {vt.care.confirmCallScopeNote}
+              </div>
+            )}
             {/* Officer Demo Info Banner */}
             <div className="rounded-2xl bg-sky-50 border border-sky-300 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div className="flex items-start gap-2.5 text-xs sm:text-sm text-sky-950">
@@ -585,7 +966,9 @@ export default function VoiceQueuePage() {
                 {paginated.map((item) => {
                   const dept = getVoiceDepartmentById(item.categoryId);
                   const langMeta = LANGUAGES.find((l) => l.code === item.voiceLang);
-                  const noteValue = noteDrafts[item.id] ?? item.officerNote ?? '';
+                  const noteValue =
+                    noteDrafts[item.id] ??
+                    (isDevanagari && item.hi?.officerNote ? item.hi.officerNote : (item.officerNote || ''));
                   const displayFiledDate =
                     isDevanagari && item.hi?.filedDate ? item.hi.filedDate : item.filedDate;
 

@@ -24,7 +24,7 @@ export default function VoiceConfirmation({
   storageFallback,
   onRecordAnother,
   onOpenShare,
-  onOpenQueue,
+  onTrackTicket,
   onSpeak,
   vt,
 }) {
@@ -169,11 +169,11 @@ export default function VoiceConfirmation({
 
           <button
             type="button"
-            onClick={onOpenQueue}
+            onClick={onTrackTicket}
             className="inline-flex items-center gap-1.5 text-ukNavy hover:text-ukSaffron underline-offset-4 hover:underline"
           >
             <ClipboardList className="w-4 h-4" aria-hidden="true" />
-            <span>{vt.confirm.viewQueueBtn}</span>
+            <span>{vt.confirm.trackMyComplaintBtn}</span>
           </button>
         </div>
       </div>

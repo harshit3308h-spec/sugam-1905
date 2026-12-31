@@ -21,7 +21,14 @@ function openVoiceDb() {
       }
     };
 
-    request.onsuccess = () => resolve(request.result);
+    request.onsuccess = () => {
+      const db = request.result;
+      db.onversionchange = () => {
+        db.close();
+      };
+      resolve(db);
+    };
+    request.onblocked = () => reject(new Error('IndexedDB upgrade blocked by another tab'));
     request.onerror = () => reject(request.error || new Error('Failed to open IndexedDB'));
   });
 }
@@ -112,6 +119,24 @@ export async function getPhotoClip(id) {
 }
 
 export async function deletePhotoClip(id) {
+  return deleteAudioClip(id);
+}
+
+// PDF attachments reuse the same v1 object store with `form-pdf-...` keys (zero schema upgrade).
+export async function savePdfClip(id, blob, meta = {}) {
+  return saveAudioClip(id, blob, {
+    ...meta,
+    kind: 'pdf',
+    fileName: meta.fileName || blob?.name || 'document.pdf',
+    mimeType: 'application/pdf',
+  });
+}
+
+export async function getPdfClip(id) {
+  return getAudioClip(id);
+}
+
+export async function deletePdfClip(id) {
   return deleteAudioClip(id);
 }
 

@@ -22,7 +22,7 @@ import {
 } from '../../utils/shareLink';
 
 export default function ShareVoiceModal({ initialLang, onClose }) {
-  const { lang: appLang, navigateTo } = useApp();
+  const { lang: appLang, t, navigateTo } = useApp();
   const [selectedLang, setSelectedLang] = useState(
     isValidLang(initialLang) ? initialLang : appLang
   );
@@ -209,7 +209,7 @@ export default function ShareVoiceModal({ initialLang, onClose }) {
                 >
                   <MessageCircle className="w-4 h-4 shrink-0" aria-hidden="true" />
                   <span>{vt.share.whatsappBtn}</span>
-                  <span className="sr-only"> (opens in a new tab)</span>
+                  <span className="sr-only"> ({t.common.opensInNewTab})</span>
                 </a>
 
                 <button

@@ -6,7 +6,7 @@ import { TRANSLATIONS } from '../data/translations';
 import { INITIAL_COMPLAINTS, INITIAL_VOICE_DEMO_COMPLAINTS } from '../data/complaints';
 import { parseHashRoute, isValidLang } from '../utils/shareLink';
 import { stopSpeech } from '../utils/speech';
-import { clearAllMediaClips, deleteAudioClip, deletePhotoClip } from '../utils/voiceStorage';
+import { clearAllMediaClips, deleteAudioClip, deletePhotoClip, deletePdfClip } from '../utils/voiceStorage';
 import { computeSlaDueAt, nextEscalationLevel } from '../data/uttarakhandLocations';
 
 const AppContext = createContext(null);
@@ -69,6 +69,13 @@ function stageLabel(stage) {
   if (stage === 3) return 'Field Verification';
   if (stage === 2) return 'Assigned to Dept';
   return 'Registered';
+}
+
+function stageLabelHi(stage) {
+  if (stage === 4) return 'निस्तारित';
+  if (stage === 3) return 'क्षेत्रीय सत्यापन';
+  if (stage === 2) return 'विभाग को आवंटित';
+  return 'पंजीकृत';
 }
 
 export function AppProvider({ children }) {
@@ -204,14 +211,19 @@ export function AppProvider({ children }) {
       prev.map((item) => {
         if (item.id !== id) return item;
         const nextStage = patch.stage ?? item.stage;
-        const nextNote = patch.officerNote ?? item.officerNote;
+        const nextNoteEn = Object.prototype.hasOwnProperty.call(patch, 'officerNote')
+          ? patch.officerNote
+          : item.officerNote;
+        const nextNoteHi = patch.hi?.officerNote ?? item.hi?.officerNote ?? nextNoteEn;
         const nextCallbackStatus = patch.callbackStatus ?? item.callbackStatus;
         const changedMeaningfully =
           nextStage !== item.stage ||
-          nextNote !== item.officerNote ||
+          nextNoteEn !== item.officerNote ||
+          nextNoteHi !== (item.hi?.officerNote ?? item.officerNote) ||
           nextCallbackStatus !== item.callbackStatus;
 
         const existingHistory = Array.isArray(item.statusHistory) ? item.statusHistory : [];
+        const isCalledBack = nextCallbackStatus === 'called' && nextStage === 3;
         const statusHistory = patch.statusHistory
           ? patch.statusHistory
           : changedMeaningfully
@@ -219,11 +231,10 @@ export function AppProvider({ children }) {
                 ...existingHistory,
                 {
                   stage: nextStage,
-                  status: nextCallbackStatus === 'called' && nextStage === 3
-                    ? 'Called Back'
-                    : stageLabel(nextStage),
-                  note: nextNote,
-                  noteHi: patch.hi?.officerNote || nextNote,
+                  status: isCalledBack ? 'Called Back' : stageLabel(nextStage),
+                  statusHi: isCalledBack ? 'कॉल हो चुकी' : stageLabelHi(nextStage),
+                  note: nextNoteEn,
+                  noteHi: nextNoteHi,
                   timestamp: new Date().toISOString(),
                   actor: actorLabel,
                 },
@@ -262,6 +273,7 @@ export function AppProvider({ children }) {
             {
               stage: 2,
               status: `Re-opened (${nextLevel})`,
+              statusHi: `पुनः खोली गई (${nextLevel})`,
               note: noteEn,
               noteHi,
               timestamp: now.toISOString(),
@@ -278,6 +290,7 @@ export function AppProvider({ children }) {
       const target = prev.find((item) => item.id === id);
       if (target?.audioId) deleteAudioClip(target.audioId).catch(() => {});
       if (target?.photoId) deletePhotoClip(target.photoId).catch(() => {});
+      if (target?.pdfId) deletePdfClip(target.pdfId).catch(() => {});
       return prev.filter((item) => item.id !== id);
     });
   };

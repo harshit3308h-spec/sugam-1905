@@ -1,7 +1,7 @@
 // Standalone, distraction-free Voice Complaint dashboard (`#voice?lang=XX`) designed for illiterate users.
 // Flow: Step 1 (Phone Number Dial Pad) -> Step 2 (9 Department Pictures) -> Step 3 (Hold-to-Record Voice) -> Step 4 (Confirmation).
 
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   Phone,
   LayoutGrid,
@@ -32,11 +32,16 @@ export default function VoiceComplaintPage() {
   const {
     lang,
     setLang,
+    t,
     highContrast,
     setHighContrast,
+    fontScale,
+    setFontScale,
     complaints,
     addComplaint,
     setActiveModal,
+    setGrievanceTab,
+    setTrackedId,
     navigateTo,
   } = useApp();
 
@@ -51,12 +56,34 @@ export default function VoiceComplaintPage() {
   const [submittedRecord, setSubmittedRecord] = useState(null);
   const [storageFallback, setStorageFallback] = useState(false);
   const [voiceHint, setVoiceHint] = useState('');
+  const lastSpokenRef = useRef({ text: '', active: false });
 
   const handleSpeak = useCallback(
     (text, { force = false } = {}) => {
       if (!text || !speechAvailable) return;
       if (force || autoSpeak) {
-        const res = speakText(text, lang);
+        // Toggle-stop if the user taps the exact same prompt while it is actively playing.
+        if (
+          force &&
+          lastSpokenRef.current.active &&
+          lastSpokenRef.current.text === text &&
+          window.speechSynthesis?.speaking
+        ) {
+          stopSpeech();
+          lastSpokenRef.current = { text: '', active: false };
+          return;
+        }
+        lastSpokenRef.current = { text, active: true };
+        const res = speakText(text, lang, {
+          onEnd: () => {
+            if (lastSpokenRef.current.text === text) {
+              lastSpokenRef.current.active = false;
+            }
+          },
+        });
+        if (!res?.ok) {
+          lastSpokenRef.current = { text: '', active: false };
+        }
         if (res?.reason === 'missing_voice') {
           setVoiceHint(vt.record.missingVoiceHint);
         } else if (res?.reason === 'dialect_via_hindi') {
@@ -175,12 +202,15 @@ export default function VoiceComplaintPage() {
       slaDueAt: computeSlaDueAt(cat.id, now),
       escalationLevel: 'L1',
       stage: 1,
+      consentGrantedAt: now.toISOString(),
+      consentVersion: 'dpdp-v1',
       officerNote: noteEn,
       attachmentName: photoId ? `${newId}.jpg` : (usedFallback ? null : `${newId}.audio`),
       statusHistory: [
         {
           stage: 1,
           status: 'Registered',
+          statusHi: 'पंजीकृत',
           note: noteEn,
           noteHi,
           timestamp: now.toISOString(),
@@ -271,6 +301,46 @@ export default function VoiceComplaintPage() {
 
           {/* Compact Action Controls */}
           <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+            <div
+              className="hidden sm:inline-flex items-center rounded-xl border border-ukBorderDark overflow-hidden bg-slate-800"
+              role="group"
+              aria-label={t.common.fontSizeControls}
+            >
+              <button
+                type="button"
+                onClick={() => setFontScale('small')}
+                aria-label={t.common.decreaseFont}
+                aria-pressed={fontScale === 'small'}
+                className={`px-2 py-1.5 text-xs font-extrabold ${
+                  fontScale === 'small' ? 'bg-ukSaffronLight text-ukNavyDark' : 'text-slate-100 hover:bg-slate-700'
+                }`}
+              >
+                A-
+              </button>
+              <button
+                type="button"
+                onClick={() => setFontScale('normal')}
+                aria-label={t.common.resetFont}
+                aria-pressed={fontScale === 'normal'}
+                className={`px-2 py-1.5 text-xs font-extrabold border-x border-ukBorderDark ${
+                  fontScale === 'normal' ? 'bg-ukSaffronLight text-ukNavyDark' : 'text-slate-100 hover:bg-slate-700'
+                }`}
+              >
+                A
+              </button>
+              <button
+                type="button"
+                onClick={() => setFontScale('large')}
+                aria-label={t.common.increaseFont}
+                aria-pressed={fontScale === 'large'}
+                className={`px-2 py-1.5 text-xs font-extrabold ${
+                  fontScale === 'large' ? 'bg-ukSaffronLight text-ukNavyDark' : 'text-slate-100 hover:bg-slate-700'
+                }`}
+              >
+                A+
+              </button>
+            </div>
+
             <button
               type="button"
               onClick={() => setHighContrast((prev) => !prev)}
@@ -456,7 +526,11 @@ export default function VoiceComplaintPage() {
             storageFallback={storageFallback}
             onRecordAnother={handleRecordAnother}
             onOpenShare={() => setActiveModal({ type: 'shareVoice', initialLang: lang })}
-            onOpenQueue={() => navigateTo('care')}
+            onTrackTicket={() => {
+              setTrackedId(submittedRecord.id);
+              setGrievanceTab('track');
+              navigateTo('home', { scrollTo: 'grievance-section' });
+            }}
             onSpeak={handleSpeak}
             vt={vt}
           />

@@ -15,7 +15,12 @@ import ShareVoiceModal from './ShareVoiceModal';
 export default function ModalContainer() {
   const { activeModal, setActiveModal } = useApp();
   const dialogRef = useRef(null);
-  const closeModal = () => setActiveModal(null);
+  const closeModal = () => {
+    if (activeModal?.type === 'certificate' && typeof window !== 'undefined' && window.location.hash.startsWith('#cert')) {
+      window.history.replaceState(null, '', `${window.location.pathname}${window.location.search}`);
+    }
+    setActiveModal(null);
+  };
 
   useDialogA11y(Boolean(activeModal), closeModal, dialogRef);
 

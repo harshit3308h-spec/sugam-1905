@@ -83,17 +83,14 @@ export function maskPhone(digits = '') {
 const TICKET_ALPHABET = '23456789ABCDEFGHJKLMNPQRSTUVWXYZ';
 
 function randomTicketToken(length = 6) {
-  const chars = [];
-  if (typeof crypto !== 'undefined' && typeof crypto.getRandomValues === 'function') {
-    const bytes = new Uint8Array(length);
-    crypto.getRandomValues(bytes);
-    for (let i = 0; i < length; i += 1) {
-      chars.push(TICKET_ALPHABET[bytes[i] % TICKET_ALPHABET.length]);
-    }
-    return chars.join('');
+  if (typeof crypto === 'undefined' || typeof crypto.getRandomValues !== 'function') {
+    throw new Error('Web Crypto CSPRNG (crypto.getRandomValues) is required to generate ticket IDs.');
   }
+  const bytes = new Uint8Array(length);
+  crypto.getRandomValues(bytes);
+  const chars = [];
   for (let i = 0; i < length; i += 1) {
-    chars.push(TICKET_ALPHABET[Math.floor(Math.random() * TICKET_ALPHABET.length)]);
+    chars.push(TICKET_ALPHABET[bytes[i] % TICKET_ALPHABET.length]);
   }
   return chars.join('');
 }

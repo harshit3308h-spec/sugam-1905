@@ -85,6 +85,12 @@ Assumes ~100,000 grievances/month (~30% voice clips compressed to ~300 KB + ~20%
 | Stage 2 AI / BHASHINI / OCR Compute | Self-hosted/API quota (post-pilot) | ₹10,000 – ₹30,000 |
 | **Estimated Total** | **13-District State Scale** | **~₹46,500 – ₹1,11,000 / month** |
 
+### Illustrative Morning Callback Staffing Math *(Separate From Hosting)*
+Hosting alone does not answer phones. Using the same illustrative **30,000 voice callbacks/month** assumption (~1,000 calls/day):
+- At **~3 minutes average handling time** (listen to clip, call back, log note/district) = **~20 calls/operator/hour** = **~60 calls/operator** in a 3-hour `9:00 AM – 12:00 PM` shift.
+- **Peak requirement (single 3-hour morning window):** `1,000 ÷ 60 ≈ 17` concurrent operators (plus ~20% buffer for retries/leave = **~20–21 operators**, or **~10–12 operators** if extended to two callback windows: `9:00 AM – 12:00 PM` and `2:00 PM – 5:00 PM`).
+- *Operational Note:* Replace handling time and salary assumptions with actual CM Helpline 1905 BPO staffing rates before procurement. Stage 2 AI transcription + triage (below) directly cuts listening time per callback.
+
 ---
 
 ## 5. Stage 2 Roadmap (Heavy Lifting — Intentionally Deferred Until After Frontend Hardening)

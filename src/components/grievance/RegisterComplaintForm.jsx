@@ -36,11 +36,27 @@ import {
   createSecureTicketId,
   isValidIndianMobile,
 } from '../../utils/shareLink';
-import { compressPhotoFile, formatFileSize } from '../../utils/imageCompress';
-import { savePhotoClip } from '../../utils/voiceStorage';
+import {
+  compressPhotoFile,
+  formatFileSize,
+  MAX_UPLOAD_BYTES,
+  validateImageFile,
+} from '../../utils/imageCompress';
+import { savePhotoClip, savePdfClip } from '../../utils/voiceStorage';
 
-const MAX_FILE_BYTES = 5 * 1024 * 1024;
-const ALLOWED_IMAGE_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp']);
+const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+const FIELD_ID_BY_ERROR = {
+  pincode: 'pincode-input',
+  citizenName: 'citizen-name',
+  mobile: 'citizen-mobile',
+  email: 'citizen-email',
+  address: 'citizen-address',
+  subject: 'complaint-subject',
+  subjectOrDesc: 'complaint-subject',
+  description: 'complaint-desc',
+  declared: 'declaration-checkbox',
+};
 
 const EMPTY_FORM = {
   district: 'Uttarkashi',
@@ -90,12 +106,20 @@ export default function RegisterComplaintForm() {
   const [submittedComplaint, setSubmittedComplaint] = useState(null);
 
   const [photoAttachment, setPhotoAttachment] = useState(null); // { blob, previewUrl, mimeType, sizeBytes, name }
-  const [pdfAttachmentName, setPdfAttachmentName] = useState('');
+  const [pdfAttachment, setPdfAttachment] = useState(null); // { file, name, sizeBytes }
   const [fileError, setFileError] = useState('');
   const [fileBusy, setFileBusy] = useState(false);
 
   const fileInputRef = useRef(null);
   const previewUrlRef = useRef(null);
+
+  const focusErrorField = (fieldKey) => {
+    setTimeout(() => {
+      const targetId = FIELD_ID_BY_ERROR[fieldKey] || 'complaint-form-error';
+      const el = document.getElementById(targetId) || document.getElementById('complaint-form-error');
+      el?.focus?.();
+    }, 0);
+  };
 
   const selectedCategory =
     GRIEVANCE_CATEGORIES.find((c) => c.id === formData.categoryId) || GRIEVANCE_CATEGORIES[0];
@@ -147,7 +171,7 @@ export default function RegisterComplaintForm() {
       previewUrlRef.current = null;
     }
     setPhotoAttachment(null);
-    setPdfAttachmentName('');
+    setPdfAttachment(null);
     setFileError('');
     setFormData((prev) => ({ ...prev, attachmentName: '' }));
     if (fileInputRef.current) fileInputRef.current.value = '';
@@ -176,14 +200,19 @@ export default function RegisterComplaintForm() {
     }
 
     const isPdf = file.type === 'application/pdf' || file.name.toLowerCase().endsWith('.pdf');
-    const isAllowedImage = ALLOWED_IMAGE_TYPES.has(file.type);
 
-    if (!isPdf && !isAllowedImage) {
-      setFileError(t.grievanceExtra.errorFileType);
-      e.target.value = '';
-      return;
-    }
-    if (file.size > MAX_FILE_BYTES) {
+    if (!isPdf) {
+      const check = validateImageFile(file);
+      if (!check.ok) {
+        setFileError(
+          check.reason === 'file_too_large'
+            ? t.grievanceExtra.errorFileSize
+            : t.grievanceExtra.errorFileType
+        );
+        e.target.value = '';
+        return;
+      }
+    } else if (file.size > MAX_UPLOAD_BYTES) {
       setFileError(t.grievanceExtra.errorFileSize);
       e.target.value = '';
       return;
@@ -195,7 +224,7 @@ export default function RegisterComplaintForm() {
         previewUrlRef.current = null;
       }
       setPhotoAttachment(null);
-      setPdfAttachmentName(file.name);
+      setPdfAttachment({ file, name: file.name, sizeBytes: file.size });
       setFormData((prev) => ({ ...prev, attachmentName: file.name }));
       return;
     }
@@ -211,7 +240,7 @@ export default function RegisterComplaintForm() {
       if (previewUrlRef.current) URL.revokeObjectURL(previewUrlRef.current);
       const previewUrl = URL.createObjectURL(res.blob);
       previewUrlRef.current = previewUrl;
-      setPdfAttachmentName('');
+      setPdfAttachment(null);
       setPhotoAttachment({
         blob: res.blob,
         previewUrl,
@@ -231,22 +260,33 @@ export default function RegisterComplaintForm() {
     if (step === 1 && !isValidPincode(formData.pincode)) {
       setFormError(t.grievanceExtra.errorPincode);
       setErrorField('pincode');
+      focusErrorField('pincode');
       return;
     }
     if (step === 2) {
       if (!formData.citizenName.trim()) {
         setFormError(t.grievanceExtra.errorName);
         setErrorField('citizenName');
+        focusErrorField('citizenName');
         return;
       }
       if (!isValidIndianMobile(formData.mobile.trim())) {
         setFormError(t.grievanceExtra.errorMobile);
         setErrorField('mobile');
+        focusErrorField('mobile');
+        return;
+      }
+      const trimmedEmail = formData.email.trim();
+      if (trimmedEmail && !EMAIL_PATTERN.test(trimmedEmail)) {
+        setFormError(t.grievanceExtra.errorEmail);
+        setErrorField('email');
+        focusErrorField('email');
         return;
       }
       if (!formData.address.trim()) {
         setFormError(t.grievanceExtra.errorAddress);
         setErrorField('address');
+        focusErrorField('address');
         return;
       }
     }
@@ -259,19 +299,21 @@ export default function RegisterComplaintForm() {
     setFormError('');
     setErrorField(null);
     if (!formData.subject.trim() || !formData.description.trim()) {
-      setFormError(t.grievanceExtra.errorSubjectDesc);
-      setErrorField(
+      const nextErrField =
         !formData.subject.trim() && !formData.description.trim()
           ? 'subjectOrDesc'
           : !formData.subject.trim()
             ? 'subject'
-            : 'description'
-      );
+            : 'description';
+      setFormError(t.grievanceExtra.errorSubjectDesc);
+      setErrorField(nextErrField);
+      focusErrorField(nextErrField);
       return;
     }
     if (!formData.declared) {
       setFormError(t.grievanceExtra.errorDeclaration);
       setErrorField('declared');
+      focusErrorField('declared');
       return;
     }
 
@@ -302,6 +344,20 @@ export default function RegisterComplaintForm() {
       }
     }
 
+    let pdfId = null;
+    let pdfSizeBytes = 0;
+    if (pdfAttachment?.file) {
+      const candidatePdfId = `form-pdf-${newId}-${Date.now()}`;
+      const savedPdf = await savePdfClip(candidatePdfId, pdfAttachment.file, {
+        fileName: pdfAttachment.name,
+        createdAt: now.toISOString(),
+      });
+      if (savedPdf.ok) {
+        pdfId = candidatePdfId;
+        pdfSizeBytes = pdfAttachment.sizeBytes;
+      }
+    }
+
     const noteEn = `Grievance registered on SUGAM 1905 and queued for automatic routing to ${selectedCategory.department} (${formData.district}).`;
     const noteHi = `शिकायत सुगम 1905 पर दर्ज कर ${selectedCategory.hindiDepartment} (${getDistrictDisplay(formData.district, true)}) को स्वचालित रूटिंग हेतु भेजा गया।`;
     const slaDueAt = computeSlaDueAt(selectedCategory.id, now);
@@ -326,14 +382,19 @@ export default function RegisterComplaintForm() {
       slaDueAt,
       escalationLevel: 'L1',
       stage: 1,
+      consentGrantedAt: now.toISOString(),
+      consentVersion: 'dpdp-v1',
       officerNote: noteEn,
       attachmentName: formData.attachmentName || null,
       photoId,
       photoSizeBytes,
+      pdfId,
+      pdfSizeBytes,
       statusHistory: [
         {
           stage: 1,
           status: 'Registered',
+          statusHi: 'पंजीकृत',
           note: noteEn,
           noteHi,
           timestamp: now.toISOString(),
@@ -361,7 +422,15 @@ export default function RegisterComplaintForm() {
   };
 
   const hasDraft = Boolean(
-    step > 1 || formData.citizenName || formData.mobile || formData.subject || formData.description
+    step > 1 ||
+      formData.citizenName ||
+      formData.mobile ||
+      formData.email ||
+      formData.address ||
+      formData.block ||
+      formData.pincode ||
+      formData.subject ||
+      formData.description
   );
 
   return (
@@ -409,6 +478,9 @@ export default function RegisterComplaintForm() {
                   {t.grievanceExtra.routedTo}{' '}
                   {getDepartmentDisplay(submittedComplaint.department, isDevanagari)} (
                   {getDistrictDisplay(submittedComplaint.district, isDevanagari)})
+                </p>
+                <p className="text-[11px] font-semibold text-ukNavy mt-1">
+                  {t.grievanceExtra.trackHintAfterFile}
                 </p>
               </div>
             </div>
@@ -478,7 +550,8 @@ export default function RegisterComplaintForm() {
         <div
           id="complaint-form-error"
           role="alert"
-          className="mb-4 p-3 rounded-lg bg-rose-50 border-2 border-rose-700 text-rose-900 text-sm font-semibold flex items-start gap-2.5"
+          tabIndex={-1}
+          className="mb-4 p-3 rounded-lg bg-rose-50 border-2 border-rose-700 text-rose-900 text-sm font-semibold flex items-start gap-2.5 focus:outline-none"
         >
           <AlertCircle className="w-5 h-5 text-rose-700 shrink-0 mt-0.5" aria-hidden="true" />
           <span>
@@ -657,10 +730,17 @@ export default function RegisterComplaintForm() {
                 id="citizen-email"
                 type="email"
                 autoComplete="email"
+                aria-invalid={errorField === 'email' || undefined}
+                aria-describedby={errorField === 'email' ? 'complaint-form-error' : undefined}
                 value={formData.email}
-                onChange={(e) => setFormData({ ...formData, email: e.target.value })}
+                onChange={(e) => {
+                  setFormData({ ...formData, email: e.target.value });
+                  clearFieldError('email');
+                }}
                 placeholder={t.grievanceExtra.emailPlaceholder}
-                className="w-full rounded-xl border border-ukBorder bg-white px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-slate-600 focus:border-ukSaffron"
+                className={`w-full rounded-xl bg-white px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-slate-600 focus:border-ukSaffron ${
+                  errorField === 'email' ? 'border-2 border-rose-700' : 'border border-ukBorder'
+                }`}
               />
             </div>
 
@@ -791,12 +871,14 @@ export default function RegisterComplaintForm() {
                 </div>
               )}
 
-              {pdfAttachmentName && (
+              {pdfAttachment && (
                 <div className="flex items-center justify-between gap-3 bg-amber-50 rounded-xl border border-amber-400 p-2.5 text-xs text-amber-950">
                   <div className="flex items-start gap-2 min-w-0">
                     <FileText className="w-4 h-4 shrink-0 mt-0.5 text-amber-700" aria-hidden="true" />
                     <div className="min-w-0">
-                      <p className="font-mono font-bold truncate">{pdfAttachmentName}</p>
+                      <p className="font-mono font-bold truncate">
+                        {pdfAttachment.name} ({formatFileSize(pdfAttachment.sizeBytes)})
+                      </p>
                       <p className="text-[11px]">{t.grievanceExtra.pdfMetaNote}</p>
                     </div>
                   </div>
@@ -814,6 +896,7 @@ export default function RegisterComplaintForm() {
 
             <label className="flex items-start gap-2.5 text-sm text-slate-700 cursor-pointer pt-1">
               <input
+                id="declaration-checkbox"
                 type="checkbox"
                 checked={formData.declared}
                 aria-required="true"

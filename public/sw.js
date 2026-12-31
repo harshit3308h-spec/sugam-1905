@@ -2,12 +2,28 @@
 // Caches the shell on install and caches visited same-origin JS/CSS/JPG assets for flaky 2G/3G hill networks.
 // Note: server-side background sync of submitted complaints belongs to the Stage 2 backend integration.
 
-const CACHE_NAME = 'sugam-1905-shell-v1';
+const CACHE_NAME = 'sugam-1905-shell-v2';
 const SHELL_URLS = ['./', './index.html', './manifest.webmanifest', './icon.svg'];
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
-    caches.open(CACHE_NAME).then((cache) => cache.addAll(SHELL_URLS)).then(() => self.skipWaiting())
+    caches.open(CACHE_NAME).then(async (cache) => {
+      await cache.addAll(SHELL_URLS);
+      // Best-effort precache of hashed JS/CSS assets linked from index.html so offline reloads work even on first visit.
+      try {
+        const res = await fetch('./index.html', { cache: 'no-cache' });
+        if (res.ok) {
+          const html = await res.text();
+          const assetMatches = [...html.matchAll(/(?:src|href)="([^"]*\/assets\/[^"]+)"/g)].map((m) => m[1]);
+          const uniqueAssets = [...new Set(assetMatches)];
+          if (uniqueAssets.length > 0) {
+            await Promise.allSettled(uniqueAssets.map((url) => cache.add(url)));
+          }
+        }
+      } catch {
+        // Ignore offline/network issues during optional asset precache
+      }
+    }).then(() => self.skipWaiting())
   );
 });
 

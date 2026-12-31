@@ -14,7 +14,7 @@ import {
 } from 'lucide-react';
 import { getVoiceDepartmentById, isPhotoRecommendedForDept } from '../../data/voiceDepartments';
 import { formatDuration, formatPhoneDisplay } from '../../utils/shareLink';
-import { compressPhotoFile } from '../../utils/imageCompress';
+import { compressPhotoFile, validateImageFile } from '../../utils/imageCompress';
 import { stopSpeech } from '../../utils/speech';
 import VoiceAudioPlayer from './VoiceAudioPlayer';
 import VoiceMicStage from './VoiceMicStage';
@@ -195,9 +195,17 @@ export default function VoiceRecordStep({
       streamRef.current = stream;
       chunksRef.current = [];
       const mimeType = pickSupportedMimeType();
-      const recorder = mimeType
-        ? new window.MediaRecorder(stream, { mimeType })
-        : new window.MediaRecorder(stream);
+      const baseOptions = mimeType
+        ? { mimeType, audioBitsPerSecond: 24000 }
+        : { audioBitsPerSecond: 24000 };
+      let recorder;
+      try {
+        recorder = new window.MediaRecorder(stream, baseOptions);
+      } catch {
+        recorder = mimeType
+          ? new window.MediaRecorder(stream, { mimeType })
+          : new window.MediaRecorder(stream);
+      }
 
       mediaRecorderRef.current = recorder;
       const effectiveMime = recorder.mimeType || mimeType || 'audio/webm';
@@ -308,6 +316,15 @@ export default function VoiceRecordStep({
     if (!file) return;
 
     setPhotoError('');
+    const check = validateImageFile(file);
+    if (!check.ok) {
+      setPhotoError(
+        check.reason === 'file_too_large'
+          ? vt.record.photoSizeError
+          : vt.record.photoTypeError
+      );
+      return;
+    }
     setPhotoBusy(true);
     try {
       const result = await compressPhotoFile(file);
@@ -541,7 +558,7 @@ export default function VoiceRecordStep({
               <button
                 type="button"
                 onClick={() => onSpeak(vt.record.consentSpeak, { force: true })}
-                aria-label={vt.listenPrompt}
+                aria-label={vt.record.consentSpeakAria}
                 className="p-2 rounded-xl bg-sky-100 hover:bg-sky-200 border border-sky-700 text-sky-950 shrink-0"
               >
                 <Volume2 className="w-4 h-4" aria-hidden="true" />

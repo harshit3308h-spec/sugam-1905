@@ -3,6 +3,18 @@
 
 const MAX_EDGE_PX = 1024;
 const JPEG_QUALITY = 0.78;
+export const MAX_UPLOAD_BYTES = 5 * 1024 * 1024;
+export const ALLOWED_IMAGE_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp']);
+
+export function validateImageFile(file) {
+  if (!file || !ALLOWED_IMAGE_TYPES.has(file.type)) {
+    return { ok: false, reason: 'invalid_type' };
+  }
+  if (file.size > MAX_UPLOAD_BYTES) {
+    return { ok: false, reason: 'file_too_large' };
+  }
+  return { ok: true };
+}
 
 function loadImageFromFile(file) {
   return new Promise((resolve, reject) => {
@@ -21,8 +33,9 @@ function loadImageFromFile(file) {
 }
 
 export async function compressPhotoFile(file) {
-  if (!file || !file.type?.startsWith('image/')) {
-    return { ok: false, reason: 'invalid_type' };
+  const check = validateImageFile(file);
+  if (!check.ok) {
+    return check;
   }
 
   try {

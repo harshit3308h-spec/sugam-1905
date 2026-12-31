@@ -9,7 +9,7 @@ A **GIGW 3.0 aligned, WCAG 2.1 AA–oriented citizen portal prototype** unifying
 
 ## Key Features
 - **GIGW 3.0 Accessibility Bar:** Skip-to-main-content (`tabIndex={-1}`), High Contrast black/yellow mode (preserving QR quiet zones), font scaling (`A-` / `A` / `A+`), `prefers-reduced-motion`, `<html lang>` sync, and reusable WAI-ARIA modal focus trap (`useDialogA11y`).
-- **5-Language Support:** English, हिन्दी (Hindi), गढ़वाली (Garhwali), कुमाऊँनी (Kumaoni), and जौनसारी (Jaunsari) — with **78–83% custom dialect translations** across the standalone `#voice` & `#care` flows and core Garhwali/Kumaoni/Jaunsari overrides in shared UI (flagged for native-speaker review).
+- **5-Language Support:** English, हिन्दी (Hindi), गढ़वाली (Garhwali), कुमाऊँनी (Kumaoni), and जौनसारी (Jaunsari) — with **76–82% custom dialect translations** across the standalone `#voice` & `#care` flows and **22–25% core dialect overrides** in shared UI `TRANSLATIONS` (flagged for native-speaker review).
 - **Zero-Typing Voice Complaint Mode (`#voice?lang=XX`):**
   - Bare `#voice` defaults to Hindi (`hi`); shareable links preserve language (`#voice?lang=gar`, etc.) via **scannable QR codes** (`qrcode`) and WhatsApp share sheets.
   - Tactile 0–9 dial pad, 9 custom department illustrations, **Tap Start/Stop** (default, safe against first-click mic permission cancel) + **Hold to Speak** modes, 60s timer, live waveform, browser TTS read-aloud (`voiceschanged`-safe), compressed site photos (`1024px`, JPEG `0.78`), optional GPS pin, 3-icon urgency picker, explicit unchecked DPDP consent with read-aloud, and shared-phone number clearing on submit.
@@ -44,7 +44,7 @@ npm run preview   # Preview built ./dist locally
 ## Official Branding & Legal Disclaimers
 - The circular header emblem (`src/components/common/UttarakhandEmblem.jsx`) is a **custom Himalayan crest SVG**, *not* the protected State Emblem of India under the **Emblems and Names Act, 1950**.
 - Official Chief Minister imagery (`src/assets/cm-dhami.jpg`), Government Order illustrations (`translations.js`, labeled `Sample / Illustrative`), and `.uk.gov.in` domains require formal **Department / DIPR approval** prior to live production hosting.
-- **Live Demo URL:** `https://<your-github-username>.github.io/sugam-1905/` (configured via `.github/workflows/deploy.yml`).
+- **Live Demo URL:** `https://harshit3308h-spec.github.io/sugam-1905/` (configured via `.github/workflows/deploy.yml`).
 
 ## Project Structure
 - `src/data/` — `services.js`, `complaints.js`, `certificates.js`, `uttarakhandLocations.js`, `voiceDepartments.js`, `translations.js`, `voiceTranslations.js`.

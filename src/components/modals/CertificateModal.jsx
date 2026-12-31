@@ -92,6 +92,7 @@ export default function CertificateModal({ initialTab = 'verify', initialCertId 
       setVerifiedCert(SAMPLE_CERTIFICATES[key]);
     } else {
       setVerifiedCert(null);
+      setQrDataUrl('');
       setCertError(t.certificateModal.notFound);
     }
   };

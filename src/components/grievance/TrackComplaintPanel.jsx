@@ -30,6 +30,7 @@ import { isSameMobileLast4, maskPhone } from '../../utils/shareLink';
 import { isSpeechSupported, speakText } from '../../utils/speech';
 import VoiceAudioPlayer from '../voice/VoiceAudioPlayer';
 import VoicePhotoViewer from '../voice/VoicePhotoViewer';
+import PdfAttachmentLink from '../common/PdfAttachmentLink';
 
 export default function TrackComplaintPanel() {
   const {
@@ -358,7 +359,7 @@ export default function TrackComplaintPanel() {
                   </div>
                 )}
 
-                {(activeComplaint.photoId || activeComplaint.location || activeComplaint.urgency === 'urgent' || activeComplaint.urgency === 'many') && (
+                {(activeComplaint.photoId || activeComplaint.pdfId || activeComplaint.location || activeComplaint.urgency === 'urgent' || activeComplaint.urgency === 'many') && (
                   <div className="flex flex-wrap items-center gap-2 pt-1">
                     {activeComplaint.urgency === 'urgent' && (
                       <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-extrabold bg-rose-100 text-rose-900 border border-rose-700">
@@ -378,6 +379,15 @@ export default function TrackComplaintPanel() {
                         sizeBytes={activeComplaint.photoSizeBytes || 0}
                         vt={vt}
                         compact
+                      />
+                    )}
+                    {activeComplaint.pdfId && (
+                      <PdfAttachmentLink
+                        pdfId={activeComplaint.pdfId}
+                        fileName={activeComplaint.attachmentName || `${activeComplaint.id}.pdf`}
+                        sizeBytes={activeComplaint.pdfSizeBytes || 0}
+                        label={t.grievanceExtra.pdfDownloadLabel}
+                        unavailableLabel={t.grievanceExtra.pdfUnavailableLabel}
                       />
                     )}
                     {activeComplaint.location && (
@@ -424,7 +434,7 @@ export default function TrackComplaintPanel() {
                     <strong>{t.grievanceExtra.maskedMobileLabel}</strong> {maskPhone(activeComplaint.mobile)}
                   </p>
                 )}
-                {activeComplaint.attachmentName && !activeComplaint.photoId && (
+                {activeComplaint.attachmentName && !activeComplaint.photoId && !activeComplaint.pdfId && (
                   <p className="flex items-center gap-1.5 flex-wrap">
                     <Paperclip className="w-3.5 h-3.5 text-ukSaffron" aria-hidden="true" />
                     <strong>{t.grievanceExtra.metaAttachment}</strong>{' '}
@@ -496,7 +506,7 @@ export default function TrackComplaintPanel() {
                   {activeComplaint.statusHistory.map((ev, idx) => (
                     <li key={`${ev.timestamp}-${idx}`} className="text-xs text-slate-700">
                       <p className="font-bold text-ukNavy">
-                        {ev.status}{' '}
+                        {isDevanagari && ev.statusHi ? ev.statusHi : ev.status}{' '}
                         <span className="font-normal text-slate-600">
                           • {ev.actor} •{' '}
                           {new Date(ev.timestamp).toLocaleString(isDevanagari ? 'hi-IN' : 'en-IN', {
