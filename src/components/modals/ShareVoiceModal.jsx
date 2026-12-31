@@ -113,7 +113,7 @@ export default function ShareVoiceModal({ initialLang, onClose }) {
         <button
           type="button"
           onClick={onClose}
-          aria-label="Close"
+          aria-label={vt.closeAria}
           className="p-1.5 rounded-lg hover:bg-white/10"
         >
           <X className="w-5 h-5" aria-hidden="true" />

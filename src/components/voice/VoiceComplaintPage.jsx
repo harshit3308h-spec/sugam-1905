@@ -176,7 +176,7 @@ export default function VoiceComplaintPage() {
         subject: `वॉइस शिकायत — ${deptShortHi} (${durationSec} सेकंड)`,
         description: `${langMeta?.native || lang} में रिकॉर्ड की गई वॉइस शिकायत (${durationSec} सेकंड)। सुबह 9:00 से 12:00 बजे के बीच ${formatPhoneDisplay(phone)} पर कॉलबैक निर्धारित।`,
         filedDate: filedDateHi,
-        officerNote: `सुबह कॉलबैक (9:00 – 12:00) हेतु ${formatPhoneDisplay(phone)} पर कतारबद्ध।`,
+        officerNote: `सुबह कॉलबैक (9:00 – 12:00) सूची में जोड़ा गया — संपर्क: ${formatPhoneDisplay(phone)}।`,
       },
     };
 
@@ -254,7 +254,7 @@ export default function VoiceComplaintPage() {
               type="button"
               onClick={() => setHighContrast((prev) => !prev)}
               aria-pressed={highContrast}
-              aria-label="Toggle high contrast"
+              aria-label={vt.toggleContrastAria}
               className={`p-2 rounded-xl border transition-colors ${
                 highContrast
                   ? 'bg-yellow-400 text-black border-yellow-400'
@@ -286,7 +286,7 @@ export default function VoiceComplaintPage() {
         {/* Language Pills + Auto-Speak Toggle Row */}
         <div className="bg-ukNavyDark/95 border-t border-slate-700">
           <div className="max-w-3xl mx-auto px-3 sm:px-5 py-2 flex flex-wrap items-center justify-between gap-2">
-            <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Language">
+            <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label={vt.languageGroupAria}>
               {LANGUAGES.map((l) => {
                 const active = lang === l.code;
                 return (
@@ -337,7 +337,7 @@ export default function VoiceComplaintPage() {
       <main id="main-content" className="flex-1 max-w-3xl w-full mx-auto px-3 sm:px-5 py-3.5 sm:py-4 space-y-3.5">
         {/* Visual 3-Step Indicator (hidden on final confirmation) */}
         {step < 4 && (
-          <ol className="grid grid-cols-3 gap-2 sm:gap-3" aria-label="Steps">
+          <ol className="grid grid-cols-3 gap-2 sm:gap-3" aria-label={vt.stepsAria}>
             {steps.map(({ num, label, Icon }) => {
               const isCurrent = step === num;
               const isDone = step > num;
