@@ -263,7 +263,7 @@ const SHARED_UI_EN = {
     faqList: [
       { q: 'Do I need a notary affidavit to file a complaint?', a: 'No. Standard grievances and self-attested Apuni Sarkar applications accept digital self-declaration.' },
       { q: 'How do I check my complaint status?', a: 'Open "Track Application", enter your Complaint ID (e.g., UK-1905-2026-1001) plus the last 4 digits of your registered mobile number for non-sample tickets, or click a sample demo chip.' },
-      { q: 'Where are my submitted complaints saved?', a: 'In this hackathon prototype, complaints and survey feedback are stored locally in your browser (localStorage).' },
+      { q: 'Where are my submitted complaints saved?', a: 'When backend credentials are configured, complaints and ratings sync to Supabase (Mumbai ap-south-1) with localStorage / IndexedDB offline fallback; otherwise they stay locally in your browser.' },
       { q: 'Can I use the portal in Hindi or Pahadi languages?', a: 'Yes. Use the language dropdown in the top bar to switch between English, Hindi, Garhwali, Kumaoni, and Jaunsari.' },
     ],
     sitemapSectionsTitle: 'Portal Sections & Popups',
@@ -607,7 +607,7 @@ const SHARED_UI_HI = {
     faqList: [
       { q: 'क्या शिकायत दर्ज करने के लिए नोटरी शपथ-पत्र आवश्यक है?', a: 'नहीं। सामान्य शिकायतों और स्व-प्रमाणित अपनी सरकार आवेदनों में डिजिटल स्व-घोषणा मान्य है।' },
       { q: 'अपनी शिकायत की स्थिति कैसे देखें?', a: '"आवेदन ट्रैक करें" खोलें, शिकायत आईडी (जैसे UK-1905-2026-1001) व गैर-उदाहरण शिकायतों हेतु पंजीकृत मोबाइल के आख़िरी 4 अंक दर्ज करें, या उदाहरण बटन चुनें।' },
-      { q: 'मेरी दर्ज शिकायतें कहाँ सहेजी जाती हैं?', a: 'इस हैकाथॉन प्रोटोटाइप में शिकायतें और सर्वेक्षण रेटिंग आपके ब्राउज़र के localStorage में स्थानीय रूप से सहेजी जाती हैं।' },
+      { q: 'मेरी दर्ज शिकायतें कहाँ सहेजी जाती हैं?', a: 'बैकएंड कॉन्फ़िगर होने पर शिकायतें व रेटिंग Supabase (मुंबई ap-south-1) पर सिंक होती हैं (ऑफ़लाइन होने पर localStorage / IndexedDB बैकअप के साथ); अन्यथा वे स्थानीय रूप से आपके ब्राउज़र में सहेजी जाती हैं।' },
       { q: 'क्या मैं हिन्दी या पहाड़ी भाषाओं में पोर्टल उपयोग कर सकता हूँ?', a: 'हाँ। शीर्ष बार की भाषा सूची से अंग्रेज़ी, हिन्दी, गढ़वाली, कुमाऊँनी या जौनसारी चुन सकते हैं।' },
     ],
     sitemapSectionsTitle: 'पोर्टल अनुभाग एवं पॉपअप',

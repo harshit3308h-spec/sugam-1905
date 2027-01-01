@@ -15,15 +15,21 @@ import {
   extFromMime,
   generateTicketId,
   hashClientIp,
+  isPlainObject,
   jsonResponse,
   maskMobile,
   matchesMagicBytes,
   normalizeMime,
+  sanitizeFilename,
+  sanitizeText,
 } from "../_shared/security.ts";
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const MOBILE_PATTERN = /^[6-9]\d{9}$/;
 const PINCODE_PATTERN = /^[1-9]\d{5}$/;
+const MAX_MULTIPART_BYTES = 16 * 1024 * 1024;
+const MAX_JSON_BYTES = 64 * 1024;
+const ALLOWED_CONSENT_VERSIONS = new Set(["dpdp-v1"]);
 
 interface UploadSpec {
   kind: "audio" | "photo" | "doc";
@@ -33,8 +39,8 @@ interface UploadSpec {
   fallbackExt: string;
 }
 
-function cleanText(raw: unknown, maxLen: number): string {
-  return String(raw ?? "").trim().slice(0, maxLen);
+function cleanText(raw: unknown, maxLen: number, allowNewlines = false): string {
+  return sanitizeText(raw, maxLen, allowNewlines);
 }
 
 function formatDateEn(d: Date): string {
@@ -114,7 +120,11 @@ Deno.serve(async (req: Request) => {
   let pdfFile: File | null = null;
 
   const contentType = (req.headers.get("content-type") ?? "").toLowerCase();
+  const contentLength = Number(req.headers.get("content-length") ?? 0);
   if (contentType.includes("multipart/form-data")) {
+    if (Number.isFinite(contentLength) && contentLength > MAX_MULTIPART_BYTES) {
+      return jsonResponse({ error: "payload_too_large" }, 413, origin);
+    }
     let formData: FormData;
     try {
       formData = await req.formData();
@@ -126,7 +136,11 @@ Deno.serve(async (req: Request) => {
       return jsonResponse({ error: "missing_metadata" }, 400, origin);
     }
     try {
-      metadata = JSON.parse(rawMeta);
+      const parsedMeta = JSON.parse(rawMeta);
+      if (!isPlainObject(parsedMeta)) {
+        return jsonResponse({ error: "invalid_metadata_json" }, 400, origin);
+      }
+      metadata = parsedMeta;
     } catch {
       return jsonResponse({ error: "invalid_metadata_json" }, 400, origin);
     }
@@ -137,8 +151,15 @@ Deno.serve(async (req: Request) => {
     if (p instanceof File && p.size > 0) photoFile = p;
     if (d instanceof File && d.size > 0) pdfFile = d;
   } else {
+    if (Number.isFinite(contentLength) && contentLength > MAX_JSON_BYTES) {
+      return jsonResponse({ error: "payload_too_large" }, 413, origin);
+    }
     try {
-      metadata = await req.json();
+      const parsedJson = await req.json();
+      if (!isPlainObject(parsedJson)) {
+        return jsonResponse({ error: "invalid_json" }, 400, origin);
+      }
+      metadata = parsedJson;
     } catch {
       return jsonResponse({ error: "invalid_json" }, 400, origin);
     }
@@ -184,7 +205,7 @@ Deno.serve(async (req: Request) => {
   const citizenName = cleanText(metadata.citizenName, 120) || "Citizen";
   const address = cleanText(metadata.address, 400) || (source === "voice" ? "To be confirmed during morning callback" : "");
   const subject = cleanText(metadata.subject, 200);
-  const description = cleanText(metadata.description, 4000);
+  const description = cleanText(metadata.description, 4000, true);
 
   if (!address || !subject || !description) {
     return jsonResponse({ error: "missing_required_fields" }, 400, origin);
@@ -221,7 +242,15 @@ Deno.serve(async (req: Request) => {
     locationLng = Number(lng.toFixed(6));
     const acc = Number(loc.accuracyM ?? 0);
     locationAccuracyM = Number.isFinite(acc) ? Math.max(0, Math.min(100000, Math.round(acc))) : 0;
-    locationCapturedAt = typeof loc.capturedAt === "string" ? loc.capturedAt : new Date().toISOString();
+    if (typeof loc.capturedAt === "string" && loc.capturedAt.trim()) {
+      const parsedMs = Date.parse(loc.capturedAt);
+      if (!Number.isFinite(parsedMs)) {
+        return jsonResponse({ error: "invalid_location" }, 400, origin);
+      }
+      locationCapturedAt = new Date(parsedMs).toISOString();
+    } else {
+      locationCapturedAt = new Date().toISOString();
+    }
   }
 
   // Validate uploaded files (MIME + binary magic bytes + 5MB limit) BEFORE writing anything
@@ -286,12 +315,10 @@ Deno.serve(async (req: Request) => {
     },
   ];
 
-  const hiRaw = metadata.hi && typeof metadata.hi === "object"
-    ? (metadata.hi as Record<string, unknown>)
-    : null;
+  const hiRaw = isPlainObject(metadata.hi) ? metadata.hi : null;
   const hiPayload = {
     subject: cleanText(hiRaw?.subject, 200) || subject,
-    description: cleanText(hiRaw?.description, 4000) || description,
+    description: cleanText(hiRaw?.description, 4000, true) || description,
     filedDate: filedDateHi,
     officerNote: noteHi,
   };
@@ -320,7 +347,10 @@ Deno.serve(async (req: Request) => {
 
     if (uploadErr) {
       mediaErrors.push(`${spec.kind}_upload_failed`);
-      continue;
+      if (uploadedPaths.length > 0) {
+        await supabaseAdmin.storage.from(MEDIA_BUCKET).remove(uploadedPaths).catch(() => {});
+      }
+      return jsonResponse({ error: "media_upload_failed", mediaErrors }, 502, origin);
     }
 
     uploadedPaths.push(storagePath);
@@ -336,16 +366,20 @@ Deno.serve(async (req: Request) => {
     }
   }
 
-  const rawAttachmentName = cleanText(metadata.attachmentName, 160);
-  const safeAttachmentName =
-    rawAttachmentName ||
-    (mediaPaths.pdfPath
-      ? `${ticketId}.pdf`
-      : mediaPaths.photoPath
-        ? `${ticketId}.jpg`
-        : mediaPaths.audioPath
-          ? `${ticketId}.audio`
-          : null);
+  const fallbackAttachmentName = mediaPaths.pdfPath
+    ? `${ticketId}.pdf`
+    : mediaPaths.photoPath
+      ? `${ticketId}.jpg`
+      : mediaPaths.audioPath
+        ? `${ticketId}.audio`
+        : null;
+  const safeAttachmentName = fallbackAttachmentName
+    ? sanitizeFilename(metadata.attachmentName, fallbackAttachmentName)
+    : null;
+  const requestedConsentVersion = cleanText(metadata.consentVersion, 32);
+  const consentVersion = ALLOWED_CONSENT_VERSIONS.has(requestedConsentVersion)
+    ? requestedConsentVersion
+    : "dpdp-v1";
 
   const rowToInsert = {
     id: ticketId,
@@ -386,7 +420,7 @@ Deno.serve(async (req: Request) => {
     location_accuracy_m: locationAccuracyM,
     location_captured_at: locationCapturedAt,
     consent_granted_at: now.toISOString(),
-    consent_version: cleanText(metadata.consentVersion, 32) || "dpdp-v1",
+    consent_version: consentVersion,
     status_history: statusHistory,
     hi: hiPayload,
   };

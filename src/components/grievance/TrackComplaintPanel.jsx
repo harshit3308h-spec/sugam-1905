@@ -26,7 +26,7 @@ import { useApp } from '../../context/AppContext';
 import { getDistrictDisplay, getDepartmentDisplay } from '../../data/complaints';
 import { getBlockDisplay, getSlaStatus } from '../../data/uttarakhandLocations';
 import { VOICE_TRANSLATIONS } from '../../data/voiceTranslations';
-import { isSameMobileLast4, maskPhone } from '../../utils/shareLink';
+import { isSameMobileLast4, isValidCoordinates, maskPhone } from '../../utils/shareLink';
 import { isSpeechSupported, speakText } from '../../utils/speech';
 import { isSupabaseConfigured } from '../../services/supabaseClient';
 import { trackComplaintRemote, reopenComplaintRemote } from '../../services/apiAdapter';
@@ -92,7 +92,9 @@ export default function TrackComplaintPanel() {
       setVerifyError(
         `${t.grievanceExtra.verifyGateError}${
           typeof res.remainingAttempts === 'number'
-            ? ` (${res.remainingAttempts} attempt(s) left)`
+            ? (isDevanagari
+                ? ` (${res.remainingAttempts} प्रयास शेष)`
+                : ` (${res.remainingAttempts} attempt(s) left)`)
             : ''
         }`
       );
@@ -531,9 +533,9 @@ export default function TrackComplaintPanel() {
                         unavailableLabel={t.grievanceExtra.pdfUnavailableLabel}
                       />
                     )}
-                    {activeComplaint.location && (
+                    {isValidCoordinates(activeComplaint.location) && (
                       <a
-                        href={`https://www.google.com/maps?q=${activeComplaint.location.lat},${activeComplaint.location.lng}`}
+                        href={`https://www.google.com/maps?q=${Number(activeComplaint.location.lat)},${Number(activeComplaint.location.lng)}`}
                         target="_blank"
                         rel="noopener noreferrer"
                         className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-emerald-50 hover:bg-emerald-100 border border-ukEmerald text-emerald-950 text-xs font-extrabold"

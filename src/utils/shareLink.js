@@ -144,3 +144,17 @@ export function isSameMobileLast4(mobile = '', inputLast4 = '') {
   const iDigits = String(inputLast4 || '').replace(/\D/g, '');
   return mDigits.length >= 4 && iDigits.length === 4 && mDigits.slice(-4) === iDigits;
 }
+
+export function isValidCoordinates(location) {
+  if (!location || typeof location !== 'object') return false;
+  const lat = Number(location.lat);
+  const lng = Number(location.lng);
+  return (
+    Number.isFinite(lat) &&
+    Number.isFinite(lng) &&
+    lat >= -90 &&
+    lat <= 90 &&
+    lng >= -180 &&
+    lng <= 180
+  );
+}

@@ -41,6 +41,7 @@ import {
   formatDuration,
   escapeCsvCell,
   maskPhone,
+  isValidCoordinates,
 } from '../../utils/shareLink';
 import VoiceAudioPlayer from '../voice/VoiceAudioPlayer';
 import VoicePhotoViewer from '../voice/VoicePhotoViewer';
@@ -1080,7 +1081,7 @@ export default function VoiceQueuePage() {
                         compact
                       />
 
-                      {(item.photoId || item.photoPath || item.location) && (
+                      {(item.photoId || item.photoPath || isValidCoordinates(item.location)) && (
                         <div className="flex flex-wrap items-center gap-3">
                           {(item.photoId || item.photoPath) && (
                             <VoicePhotoViewer
@@ -1091,9 +1092,9 @@ export default function VoiceQueuePage() {
                               compact
                             />
                           )}
-                          {item.location && (
+                          {isValidCoordinates(item.location) && (
                             <a
-                              href={`https://www.google.com/maps?q=${item.location.lat},${item.location.lng}`}
+                              href={`https://www.google.com/maps?q=${Number(item.location.lat)},${Number(item.location.lng)}`}
                               target="_blank"
                               rel="noopener noreferrer"
                               className="inline-flex items-center gap-2 px-3.5 py-2.5 rounded-xl bg-emerald-50 hover:bg-emerald-100 border-2 border-ukEmerald text-emerald-950 text-xs font-extrabold shadow-sm"
@@ -1101,7 +1102,7 @@ export default function VoiceQueuePage() {
                               <MapPin className="w-4 h-4 text-ukEmerald shrink-0" aria-hidden="true" />
                               <span>{vt.care.openInMapsBtn}</span>
                               <span className="font-mono text-[11px] text-slate-700 hidden sm:inline">
-                                ({item.location.lat.toFixed(4)}, {item.location.lng.toFixed(4)})
+                                ({Number(item.location.lat).toFixed(4)}, {Number(item.location.lng).toFixed(4)})
                               </span>
                               <ExternalLink className="w-3.5 h-3.5 text-ukEmerald shrink-0" aria-hidden="true" />
                               <span className="sr-only"> ({t.common.opensInNewTab})</span>

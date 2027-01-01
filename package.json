@@ -3,6 +3,11 @@
   "private": true,
   "version": "1.0.0",
   "description": "SUGAM 1905 (सुगम 1905) — Modernized Uttarakhand CM Helpline 1905 & Apuni Sarkar Citizen Portal for PRAYAS 2026 ITDA Hackathon",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/harshit3308h-spec/sugam-1905.git"
+  },
+  "homepage": "https://harshit3308h-spec.github.io/sugam-1905/",
   "type": "module",
   "scripts": {
     "dev": "vite",

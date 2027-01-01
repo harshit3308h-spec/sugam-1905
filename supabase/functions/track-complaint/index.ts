@@ -7,14 +7,19 @@ import {
   corsHeaders,
   createAdminClient,
   hashClientIp,
+  isPlainObject,
   jsonResponse,
   maskMobile,
+  sanitizeFilename,
+  sanitizeText,
 } from "../_shared/security.ts";
 
 const ESCALATION_ORDER = ["L1", "L2", "L3", "L4"];
 const MAX_FAILED_ATTEMPTS = 5;
 const LOCK_MINUTES = 15;
 const SIGNED_URL_TTL_SEC = 300;
+const MAX_JSON_BYTES = 64 * 1024;
+const ALLOWED_ACTIONS = new Set(["samples", "verify_certificate", "survey", "track", "reopen"]);
 const TICKET_PATTERN = /^UK-1905-\d{4}-V?[0-9A-Z]{4,8}$/;
 const CERT_PATTERN = /^UK-CERT-\d{4}-[0-9A-Z]{4,8}$/;
 
@@ -47,9 +52,10 @@ async function sanitizeComplaint(
       photoSignedUrl = data?.signedUrl ?? null;
     }
     if (typeof row.pdf_path === "string" && row.pdf_path) {
+      const safePdfName = sanitizeFilename(row.attachment_name, `${String(row.id ?? "document")}.pdf`);
       const { data } = await supabaseAdmin.storage
         .from(MEDIA_BUCKET)
-        .createSignedUrl(row.pdf_path, SIGNED_URL_TTL_SEC);
+        .createSignedUrl(row.pdf_path, SIGNED_URL_TTL_SEC, { download: safePdfName });
       pdfSignedUrl = data?.signedUrl ?? null;
     }
   }
@@ -114,14 +120,26 @@ Deno.serve(async (req: Request) => {
     return jsonResponse({ error: "server_misconfigured" }, 500, origin);
   }
 
+  const contentLength = Number(req.headers.get("content-length") ?? 0);
+  if (Number.isFinite(contentLength) && contentLength > MAX_JSON_BYTES) {
+    return jsonResponse({ error: "payload_too_large" }, 413, origin);
+  }
+
   let payload: Record<string, unknown>;
   try {
-    payload = await req.json();
+    const parsed = await req.json();
+    if (!isPlainObject(parsed)) {
+      return jsonResponse({ error: "invalid_json" }, 400, origin);
+    }
+    payload = parsed;
   } catch {
     return jsonResponse({ error: "invalid_json" }, 400, origin);
   }
 
   const action = String(payload.action ?? "track");
+  if (!ALLOWED_ACTIONS.has(action)) {
+    return jsonResponse({ error: "invalid_action" }, 400, origin);
+  }
   const ipHash = await hashClientIp(req);
 
   // 1. Public list of sanitized sample demo complaints ONLY (phones masked server-side)
@@ -189,7 +207,7 @@ Deno.serve(async (req: Request) => {
     );
   }
 
-  // 3. Rate-limited citizen satisfaction survey submission
+  // 3. Rate-limited citizen satisfaction survey submission (last4 required for non-sample tickets)
   if (action === "survey") {
     const rl = await checkRateLimit(supabaseAdmin, `survey:${ipHash}`, 15, 3600);
     if (!rl.allowed) {
@@ -197,7 +215,7 @@ Deno.serve(async (req: Request) => {
     }
     const rawComplaintId = String(payload.complaintId ?? "PORTAL-GENERAL").trim().toUpperCase();
     const rating = Number(payload.rating);
-    const comment = String(payload.comment ?? "").trim().slice(0, 2000);
+    const comment = sanitizeText(payload.comment, 2000, true);
     if (!Number.isInteger(rating) || rating < 1 || rating > 5) {
       return jsonResponse({ error: "invalid_rating" }, 400, origin);
     }
@@ -205,13 +223,44 @@ Deno.serve(async (req: Request) => {
       if (!TICKET_PATTERN.test(rawComplaintId)) {
         return jsonResponse({ error: "invalid_ticket_id" }, 400, origin);
       }
-      const { data: existsRow } = await supabaseAdmin
-        .from("complaints")
-        .select("id")
-        .eq("id", rawComplaintId)
-        .maybeSingle();
-      if (!existsRow) {
+      const attemptKey = `${rawComplaintId}:${ipHash}`;
+      const inputLast4 = String(payload.last4 ?? "").replace(/\D/g, "");
+      const { data: verifyRows, error: verifyErr } = await supabaseAdmin.rpc(
+        "verify_ticket_last4_attempt",
+        {
+          p_attempt_key: attemptKey,
+          p_ticket_id: rawComplaintId,
+          p_ip_hash: ipHash,
+          p_input_last4: inputLast4,
+          p_max_attempts: MAX_FAILED_ATTEMPTS,
+          p_lock_minutes: LOCK_MINUTES,
+        }
+      );
+      if (verifyErr || !Array.isArray(verifyRows) || verifyRows.length === 0) {
+        return jsonResponse({ error: "query_failed" }, 500, origin);
+      }
+      const vr = verifyRows[0] as {
+        verified?: boolean;
+        ticket_found?: boolean;
+        locked?: boolean;
+        remaining_attempts?: number;
+        locked_until?: string | null;
+      };
+      if (vr.locked) {
+        return jsonResponse({ status: "locked", error: "locked", lockedUntil: vr.locked_until }, 429, origin);
+      }
+      if (!vr.ticket_found) {
         return jsonResponse({ error: "ticket_not_found" }, 404, origin);
+      }
+      if (!vr.verified) {
+        if (inputLast4.length !== 4) {
+          return jsonResponse({ status: "verification_required", error: "verification_required" }, 403, origin);
+        }
+        return jsonResponse(
+          { status: "invalid_last4", error: "invalid_last4", remainingAttempts: Number(vr.remaining_attempts ?? 0) },
+          403,
+          origin
+        );
       }
     }
     const { error: surveyErr } = await supabaseAdmin.from("surveys").insert({
@@ -225,8 +274,8 @@ Deno.serve(async (req: Request) => {
     return jsonResponse({ ok: true }, 201, origin);
   }
 
-  // 4. Ticket lookup / reopen (IP rate-limited + atomic per-(ticket, ip_hash) lockout)
-  const ipRl = await checkRateLimit(supabaseAdmin, `track-ip:${ipHash}`, 60, 60);
+  // 4. Ticket lookup / reopen (IP rate-limited + atomic FOR UPDATE per-(ticket, ip_hash) verification)
+  const ipRl = await checkRateLimit(supabaseAdmin, `track-ip:${ipHash}`, 30, 60);
   if (!ipRl.allowed) {
     return jsonResponse({ status: "locked", error: "rate_limited", retryAfterSec: ipRl.retryAfterSec }, 429, origin);
   }
@@ -237,14 +286,48 @@ Deno.serve(async (req: Request) => {
   }
 
   const attemptKey = `${rawId}:${ipHash}`;
-  const { data: attemptRow } = await supabaseAdmin
-    .from("track_attempts_v2")
-    .select("failed_count, locked_until")
-    .eq("attempt_key", attemptKey)
-    .maybeSingle();
-
-  if (attemptRow?.locked_until && new Date(attemptRow.locked_until).getTime() > Date.now()) {
-    return jsonResponse({ status: "locked", lockedUntil: attemptRow.locked_until }, 429, origin);
+  const inputLast4 = String(payload.last4 ?? "").replace(/\D/g, "");
+  const { data: verifyRows, error: verifyErr } = await supabaseAdmin.rpc(
+    "verify_ticket_last4_attempt",
+    {
+      p_attempt_key: attemptKey,
+      p_ticket_id: rawId,
+      p_ip_hash: ipHash,
+      p_input_last4: inputLast4,
+      p_max_attempts: MAX_FAILED_ATTEMPTS,
+      p_lock_minutes: LOCK_MINUTES,
+    }
+  );
+  if (verifyErr || !Array.isArray(verifyRows) || verifyRows.length === 0) {
+    return jsonResponse({ error: "query_failed" }, 500, origin);
+  }
+  const vr = verifyRows[0] as {
+    verified?: boolean;
+    is_demo_sample?: boolean;
+    ticket_found?: boolean;
+    locked?: boolean;
+    remaining_attempts?: number;
+    locked_until?: string | null;
+  };
+  if (vr.locked) {
+    return jsonResponse({ status: "locked", lockedUntil: vr.locked_until }, 429, origin);
+  }
+  if (!vr.ticket_found) {
+    return jsonResponse({ status: "not_found" }, 404, origin);
+  }
+  if (!vr.verified) {
+    if (inputLast4.length !== 4) {
+      return jsonResponse(
+        { status: "verification_required", id: rawId, isDemoSample: false },
+        200,
+        origin
+      );
+    }
+    return jsonResponse(
+      { status: "invalid_last4", remainingAttempts: Number(vr.remaining_attempts ?? 0) },
+      403,
+      origin
+    );
   }
 
   const { data: row, error: fetchErr } = await supabaseAdmin
@@ -261,43 +344,6 @@ Deno.serve(async (req: Request) => {
   }
 
   const isSample = Boolean(row.is_demo_sample);
-  const inputLast4 = String(payload.last4 ?? "").replace(/\D/g, "");
-  const realLast4 = String(row.mobile ?? "").replace(/\D/g, "").slice(-4);
-
-  if (!isSample) {
-    if (inputLast4.length !== 4) {
-      return jsonResponse(
-        { status: "verification_required", id: row.id, isDemoSample: false },
-        200,
-        origin
-      );
-    }
-    if (inputLast4 !== realLast4) {
-      const { data: failRes } = await supabaseAdmin.rpc("record_track_failure", {
-        p_attempt_key: attemptKey,
-        p_ticket_id: rawId,
-        p_ip_hash: ipHash,
-        p_max_attempts: MAX_FAILED_ATTEMPTS,
-        p_lock_minutes: LOCK_MINUTES,
-      });
-      const rec = Array.isArray(failRes) && failRes[0]
-        ? (failRes[0] as { locked?: boolean; remaining_attempts?: number; locked_until?: string | null })
-        : { locked: false, remaining_attempts: 0, locked_until: null };
-
-      if (rec.locked) {
-        return jsonResponse({ status: "locked", lockedUntil: rec.locked_until }, 429, origin);
-      }
-      return jsonResponse(
-        { status: "invalid_last4", remainingAttempts: Number(rec.remaining_attempts ?? 0) },
-        403,
-        origin
-      );
-    }
-
-    if (attemptRow) {
-      await supabaseAdmin.from("track_attempts_v2").delete().eq("attempt_key", attemptKey);
-    }
-  }
 
   // 5. Citizen Re-open & Escalate (requires verified non-sample last4)
   if (action === "reopen") {
@@ -307,7 +353,7 @@ Deno.serve(async (req: Request) => {
     if (Number(row.stage) !== 4) {
       return jsonResponse({ error: "not_resolved" }, 400, origin);
     }
-    const cleanReason = String(payload.reason ?? "").trim().slice(0, 500)
+    const cleanReason = sanitizeText(payload.reason, 500, false)
       || "Citizen requested re-open and review.";
     const nextLevel = nextEscalationLevel(String(row.escalation_level ?? "L1"));
     const now = new Date();
@@ -332,6 +378,7 @@ Deno.serve(async (req: Request) => {
       ? { ...(row.hi as Record<string, unknown>), officerNote: noteHi }
       : { subject: row.subject, description: row.description, filedDate: row.filed_date, officerNote: noteHi };
 
+    // Optimistic concurrency guard: only update if still in stage 4 (prevents double escalation).
     const { data: updated, error: updateErr } = await supabaseAdmin
       .from("complaints")
       .update({
@@ -345,11 +392,15 @@ Deno.serve(async (req: Request) => {
         status_history: nextHistory,
       })
       .eq("id", rawId)
+      .eq("stage", 4)
       .select("*")
-      .single();
+      .maybeSingle();
 
-    if (updateErr || !updated) {
+    if (updateErr) {
       return jsonResponse({ error: "update_failed" }, 500, origin);
+    }
+    if (!updated) {
+      return jsonResponse({ error: "already_reopened" }, 409, origin);
     }
     const complaint = await sanitizeComplaint(supabaseAdmin, updated, true);
     return jsonResponse({ status: "ok", complaint }, 200, origin);

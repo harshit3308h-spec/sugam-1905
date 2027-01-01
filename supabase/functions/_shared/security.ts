@@ -169,14 +169,65 @@ export function createAdminClient() {
   });
 }
 
+export function isPlainObject(value: unknown): value is Record<string, unknown> {
+  return Boolean(value && typeof value === "object" && !Array.isArray(value));
+}
+
+export function sanitizeText(raw: unknown, maxLen: number, allowNewlines = false): string {
+  const str = String(raw ?? "");
+  // Strip null bytes and disallowed ASCII control chars (optionally preserving \n and \r\t).
+  const cleaned = allowNewlines
+    ? str.replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, "")
+    : str.replace(/[\u0000-\u001F\u007F]/g, " ");
+  return cleaned.trim().slice(0, maxLen);
+}
+
+export function sanitizeFilename(raw: unknown, fallback: string): string {
+  const str = String(raw ?? "")
+    // Strip path separators, ASCII controls, and Unicode bidi override/isolate characters.
+    .replace(/[\\/\u0000-\u001F\u007F\u200E\u200F\u202A-\u202E\u2066-\u2069]/g, "")
+    .replace(/\s+/g, " ")
+    .trim()
+    .slice(0, 160);
+  if (!str || str === "." || str === "..") return fallback;
+  return str;
+}
+
+export function constantTimeEqual(a: string, b: string): boolean {
+  const enc = new TextEncoder();
+  const ab = enc.encode(a);
+  const bb = enc.encode(b);
+  const len = Math.max(ab.length, bb.length);
+  let diff = ab.length ^ bb.length;
+  for (let i = 0; i < len; i += 1) {
+    diff |= (ab[i] ?? 0) ^ (bb[i] ?? 0);
+  }
+  return diff === 0;
+}
+
 export async function hashClientIp(req: Request): Promise<string> {
   const cfIp = req.headers.get("cf-connecting-ip");
-  const xff = req.headers.get("x-forwarded-for");
   const realIp = req.headers.get("x-real-ip");
-  const rawIp = (cfIp || xff?.split(",")[0] || realIp || "unknown").trim();
-  const data = new TextEncoder().encode(`sugam-1905-ip:${rawIp}`);
-  const digest = await crypto.subtle.digest("SHA-256", data);
-  return Array.from(new Uint8Array(digest))
+  const xff = req.headers.get("x-forwarded-for");
+  // Prefer proxy-overwritten headers; if falling back to X-Forwarded-For, take the rightmost hop.
+  const xffHops = xff ? xff.split(",").map((s) => s.trim()).filter(Boolean) : [];
+  const rawIp = (cfIp || realIp || xffHops[xffHops.length - 1] || "unknown").trim();
+  const secret = (Deno.env.get("IP_HASH_SECRET") ?? "").trim();
+  const enc = new TextEncoder();
+  let digestBuffer: ArrayBuffer;
+  if (secret) {
+    const key = await crypto.subtle.importKey(
+      "raw",
+      enc.encode(secret),
+      { name: "HMAC", hash: "SHA-256" },
+      false,
+      ["sign"]
+    );
+    digestBuffer = await crypto.subtle.sign("HMAC", key, enc.encode(rawIp));
+  } else {
+    digestBuffer = await crypto.subtle.digest("SHA-256", enc.encode(`sugam-1905-ip:${rawIp}`));
+  }
+  return Array.from(new Uint8Array(digestBuffer))
     .slice(0, 16)
     .map((b) => b.toString(16).padStart(2, "0"))
     .join("");
@@ -279,8 +330,32 @@ export function matchesMagicBytes(bytes: Uint8Array, mime: string): boolean {
         startsWithBytes(bytes, [0x52, 0x49, 0x46, 0x46], 0) &&
         startsWithBytes(bytes, [0x57, 0x41, 0x56, 0x45], 8)
       );
-    case "audio/mp4":
-      return startsWithBytes(bytes, [0x66, 0x74, 0x79, 0x70], 4);
+    case "audio/mp4": {
+      if (!startsWithBytes(bytes, [0x66, 0x74, 0x79, 0x70], 4)) return false;
+      const majorBrand = String.fromCharCode(bytes[8], bytes[9], bytes[10], bytes[11]);
+      const allowedBrands = new Set([
+        "M4A ",
+        "M4B ",
+        "M4P ",
+        "mp41",
+        "mp42",
+        "isom",
+        "iso2",
+        "iso4",
+        "iso5",
+        "iso6",
+        "dash",
+        "qt  ",
+        "3gp4",
+        "3gp5",
+        "3gp6",
+        "3g2a",
+        "F4A ",
+        "F4B ",
+        "MSNV",
+      ]);
+      return allowedBrands.has(majorBrand);
+    }
     default:
       return false;
   }

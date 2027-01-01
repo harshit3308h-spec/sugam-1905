@@ -18,12 +18,16 @@ export default function CertificateModal({ initialTab = 'verify', initialCertId 
   const normalizedInitialId = initialCertId ? String(initialCertId).trim().toUpperCase() : DEFAULT_CERT_ID;
   const [activeTab, setActiveTab] = useState(initialTab === 'download' ? 'download' : 'verify');
   const [certInput, setCertInput] = useState(normalizedInitialId);
-  const [verifiedCert, setVerifiedCert] = useState(SAMPLE_CERTIFICATES[normalizedInitialId] || null);
+  const [verifiedCert, setVerifiedCert] = useState(() =>
+    isSupabaseConfigured && initialCertId ? null : (SAMPLE_CERTIFICATES[normalizedInitialId] || null)
+  );
   const [certError, setCertError] = useState(() =>
-    SAMPLE_CERTIFICATES[normalizedInitialId] ? '' : t.certificateModal.notFound
+    isSupabaseConfigured && initialCertId
+      ? ''
+      : (SAMPLE_CERTIFICATES[normalizedInitialId] ? '' : t.certificateModal.notFound)
   );
   const [downloadedId, setDownloadedId] = useState('');
-  const [verifying, setVerifying] = useState(false);
+  const [verifying, setVerifying] = useState(() => Boolean(isSupabaseConfigured && initialCertId));
   const [qrDataUrl, setQrDataUrl] = useState('');
 
   useEffect(() => {
@@ -48,6 +52,42 @@ export default function CertificateModal({ initialTab = 'verify', initialCertId 
       cancelled = true;
     };
   }, [verifiedCert]);
+
+  // Verify deep-linked `#cert?id=...` against Supabase on mount when configured.
+  useEffect(() => {
+    if (!isSupabaseConfigured || !initialCertId) return undefined;
+    let cancelled = false;
+    const key = String(initialCertId).trim().toUpperCase();
+    verifyCertificateRemote(key)
+      .then((res) => {
+        if (cancelled) return;
+        if (res.status === 'ok' && res.certificate) {
+          setVerifiedCert(res.certificate);
+        } else if (res.status === 'not_found') {
+          setVerifiedCert(null);
+          setQrDataUrl('');
+          setCertError(t.certificateModal.notFound);
+        } else if (res.status === 'rate_limited') {
+          setVerifiedCert(null);
+          setQrDataUrl('');
+          setCertError(
+            isDevanagari
+              ? 'बहुत अधिक जांच प्रयास। कृपया एक मिनट बाद पुनः प्रयास करें।'
+              : 'Too many verification checks. Please wait a minute and try again.'
+          );
+        } else if (SAMPLE_CERTIFICATES[key]) {
+          setVerifiedCert(SAMPLE_CERTIFICATES[key]);
+        } else {
+          setCertError(t.certificateModal.notFound);
+        }
+      })
+      .finally(() => {
+        if (!cancelled) setVerifying(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [initialCertId, isDevanagari, t.certificateModal.notFound]);
 
   const handleDownloadCert = (cert) => {
     const hi = isDevanagari && cert.hi ? cert.hi : null;

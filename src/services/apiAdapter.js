@@ -181,12 +181,17 @@ async function callTrackFunction(body) {
 }
 
 export async function submitSurveyRemote(entry) {
-  const res = await callTrackFunction({
+  const payload = {
     action: 'survey',
     complaintId: String(entry.complaintId || 'PORTAL-GENERAL').trim().toUpperCase(),
     rating: Number(entry.rating),
     comment: String(entry.comment || '').slice(0, 2000),
-  });
+  };
+  const cleanLast4 = String(entry.last4 || '').replace(/\D/g, '').slice(0, 4);
+  if (cleanLast4) {
+    payload.last4 = cleanLast4;
+  }
+  const res = await callTrackFunction(payload);
   if (!res.ok) {
     return {
       ok: false,

@@ -95,6 +95,8 @@ import {
 } from '../services/apiAdapter';
 import { AppProvider, useApp } from '../context/AppContext';
 import TrackComplaintPanel from '../components/grievance/TrackComplaintPanel';
+import CertificateModal from '../components/modals/CertificateModal';
+import { isValidCoordinates } from '../utils/shareLink';
 
 describe('apiAdapter (hardened Supabase integration)', () => {
   const originalFetch = globalThis.fetch;
@@ -214,9 +216,11 @@ describe('apiAdapter (hardened Supabase integration)', () => {
   });
 
   it('routes surveys, certificate verification, samples, track, and reopen through track-complaint', async () => {
+    const surveyBodies = [];
     globalThis.fetch = vi.fn(async (_url, opts) => {
       const payload = JSON.parse(opts.body);
       if (payload.action === 'survey') {
+        surveyBodies.push(payload);
         return { ok: true, status: 201, json: async () => ({ ok: true }) };
       }
       if (payload.action === 'verify_certificate') {
@@ -233,6 +237,9 @@ describe('apiAdapter (hardened Supabase integration)', () => {
     });
 
     expect((await submitSurveyRemote({ complaintId: 'PORTAL-GENERAL', rating: 5, comment: 'Good' })).ok).toBe(true);
+    expect(surveyBodies[0].last4).toBeUndefined();
+    expect((await submitSurveyRemote({ complaintId: 'UK-1905-2027-ABCDEF', rating: 4, comment: 'Resolved', last4: '4321' })).ok).toBe(true);
+    expect(surveyBodies[1].last4).toBe('4321');
     expect((await verifyCertificateRemote('uk-cert-2026-7741')).status).toBe('ok');
     expect((await fetchPublicSamplesRemote())).toEqual([{ id: 'UK-1905-2026-1001' }]);
     const trackFail = await trackComplaintRemote('UK-1905-2027-ABCDEF', '0000');
@@ -386,5 +393,55 @@ describe('Privacy & remote reopen integrity', () => {
     // Still shows Escalation L1 and Resolved (not falsely reopened to L2)
     expect(screen.getByText(/L1/)).toBeInTheDocument();
     expect(screen.getAllByText(/Resolved/i).length).toBeGreaterThanOrEqual(1);
+  });
+
+  it('verifies deep-linked #cert?id=... against Supabase on mount instead of trusting local sample data', async () => {
+    globalThis.fetch = vi.fn(async (_url, opts) => {
+      const payload = JSON.parse(opts.body);
+      if (payload.action === 'samples') {
+        return { ok: true, status: 200, json: async () => ({ samples: [] }) };
+      }
+      if (payload.action === 'verify_certificate') {
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({
+            status: 'ok',
+            certificate: {
+              id: payload.certId,
+              type: 'Live Verified Certificate',
+              hindiType: 'लाइव सत्यापित प्रमाण-पत्र',
+              holderName: 'Remote Citizen',
+              fatherName: 'Shri Test',
+              district: 'Dehradun',
+              tehsil: 'Raipur',
+              issueDate: '01 Jan 2027',
+              issuingAuthority: 'SDM Dehradun',
+              status: 'VALID & DIGITALLY SIGNED',
+            },
+          }),
+        };
+      }
+      return { ok: false, status: 404, json: async () => ({ status: 'not_found' }) };
+    });
+
+    render(
+      <AppProvider>
+        <CertificateModal initialCertId="UK-CERT-2027-9999" onClose={() => {}} />
+      </AppProvider>
+    );
+
+    await waitFor(() => {
+      expect(screen.getByText('Remote Citizen')).toBeInTheDocument();
+    });
+  });
+
+  it('validates GPS coordinates strictly before rendering map links', () => {
+    expect(isValidCoordinates({ lat: 30.7268, lng: 78.4354 })).toBe(true);
+    expect(isValidCoordinates({ lat: 95, lng: 78.4354 })).toBe(false);
+    expect(isValidCoordinates({ lat: 30.7268, lng: 200 })).toBe(false);
+    expect(isValidCoordinates({ lat: '30.7;javascript:alert(1)', lng: 78 })).toBe(false);
+    expect(isValidCoordinates({ lat: NaN, lng: 78 })).toBe(false);
+    expect(isValidCoordinates(null)).toBe(false);
   });
 });

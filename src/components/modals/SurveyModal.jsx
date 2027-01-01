@@ -31,6 +31,12 @@ export default function SurveyModal({
     ? complaints.find((c) => c.id === complaintId)
     : null;
   const effectiveIsSample = isDemoSample || Boolean(matchedComplaint?.isDemoSample);
+  const needsSurveyLast4 = Boolean(
+    isSupabaseConfigured &&
+      complaintId &&
+      String(complaintId).toUpperCase() !== 'PORTAL-GENERAL' &&
+      !effectiveIsSample
+  );
   const canOfferReopen = Boolean(
     surveySubmitted &&
       rating <= 2 &&
@@ -43,6 +49,15 @@ export default function SurveyModal({
     e.preventDefault();
     if (submitting) return;
     setSurveyError('');
+    const digits = last4Input.replace(/\D/g, '').slice(0, 4);
+    if (needsSurveyLast4 && digits.length !== 4) {
+      setSurveyError(
+        isDevanagari
+          ? 'कृपया सत्यापन हेतु मोबाइल नंबर के अंतिम 4 अंक दर्ज करें।'
+          : 'Please enter the last 4 digits of your registered mobile number to submit feedback.'
+      );
+      return;
+    }
     setSubmitting(true);
     const cleanComment = surveyComment.trim();
     try {
@@ -50,6 +65,7 @@ export default function SurveyModal({
         complaintId: complaintId || 'PORTAL-GENERAL',
         rating,
         comment: cleanComment,
+        last4: needsSurveyLast4 ? digits : undefined,
         date: new Date().toISOString(),
       });
       if (res?.rejected) {
@@ -231,6 +247,26 @@ export default function SurveyModal({
                 {t.surveyModal.selectedRatingLabel} {rating} / 5
               </p>
             </div>
+            {needsSurveyLast4 && !verifiedLast4 && (
+              <div>
+                <label htmlFor="survey-last4" className="block text-sm font-bold text-ukNavy mb-1">
+                  {t.grievanceExtra.verifyLast4Label} *
+                </label>
+                <input
+                  id="survey-last4"
+                  type="text"
+                  inputMode="numeric"
+                  maxLength={4}
+                  value={last4Input}
+                  onChange={(e) => {
+                    setLast4Input(e.target.value.replace(/\D/g, '').slice(0, 4));
+                    if (surveyError) setSurveyError('');
+                  }}
+                  placeholder={t.grievanceExtra.verifyLast4Placeholder}
+                  className="w-48 rounded-xl border border-ukBorder bg-white px-3.5 py-2.5 text-sm font-mono text-slate-900 placeholder:text-slate-600 focus:border-ukSaffron"
+                />
+              </div>
+            )}
             <div>
               <label htmlFor="survey-comment" className="block text-sm font-bold text-ukNavy mb-1">
                 {t.surveyModal.commentLabel}
