@@ -90,6 +90,8 @@ import {
   fetchPublicSamplesRemote,
   trackComplaintRemote,
   reopenComplaintRemote,
+  createLiveSessionRemote,
+  revokeLiveSessionRemote,
   updateComplaintRemote,
   deleteComplaintRemote,
 } from '../services/apiAdapter';
@@ -248,6 +250,61 @@ describe('apiAdapter (hardened Supabase integration)', () => {
     const reopenFail = await reopenComplaintRemote('UK-1905-2027-ABCDEF', '0000', 'Still broken');
     expect(reopenFail.ok).toBe(false);
     expect(reopenFail.status).toBe('invalid_last4');
+  });
+
+  it('calls live-session create/revoke with expected payloads and surfaces 429 rate limits', async () => {
+    const calls = [];
+    globalThis.fetch = vi.fn(async (url, opts) => {
+      const payload = JSON.parse(opts.body);
+      calls.push({ url, payload, keepalive: Boolean(opts.keepalive) });
+      if (payload.action === 'create' && payload.model === 'gemini-live-1') {
+        return { ok: false, status: 429, json: async () => ({ error: 'rate_limited', retryAfterSec: 90 }) };
+      }
+      if (payload.action === 'create') {
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({
+            ok: true,
+            interactionId: 'inter_123456',
+            authToken: 'auth_tokens/abcdef123456',
+            expiresAt: '2027-01-01T14:00:00Z',
+            model: 'gemini-live-duplex-1',
+          }),
+        };
+      }
+      return { ok: true, status: 200, json: async () => ({ ok: true }) };
+    });
+
+    const created = await createLiveSessionRemote({
+      model: 'gemini-live-duplex-1',
+      lang: 'en',
+      consentGranted: true,
+      thinkingLevel: 'medium',
+    });
+    expect(created.ok).toBe(true);
+    expect(created.interactionId).toBe('inter_123456');
+    expect(created.authToken).toBe('auth_tokens/abcdef123456');
+    expect(calls[0].url).toBe('https://test.supabase.co/functions/v1/live-session');
+    expect(calls[0].payload.consentGranted).toBe(true);
+
+    const limited = await createLiveSessionRemote({
+      model: 'gemini-live-1',
+      lang: 'hi',
+      consentGranted: true,
+    });
+    expect(limited.ok).toBe(false);
+    expect(limited.httpStatus).toBe(429);
+    expect(limited.reason).toBe('rate_limited');
+    expect(limited.retryAfterSec).toBe(90);
+
+    const revoked = await revokeLiveSessionRemote(
+      { interactionId: 'inter_123456', authToken: 'auth_tokens/abcdef123456' },
+      { keepalive: true }
+    );
+    expect(revoked.ok).toBe(true);
+    expect(calls[2].keepalive).toBe(true);
+    expect(calls[2].payload.action).toBe('revoke');
   });
 });
 

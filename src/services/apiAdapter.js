@@ -242,6 +242,73 @@ export async function reopenComplaintRemote(ticketId, last4 = '', reason = '') {
   });
 }
 
+export async function createLiveSessionRemote({
+  model = 'gemini-live-duplex-1',
+  lang = 'en',
+  consentGranted = false,
+  thinkingLevel = 'medium',
+} = {}) {
+  if (!isSupabaseConfigured || !SUPABASE_FUNCTIONS_URL) {
+    return { ok: false, reason: 'not_configured', httpStatus: null };
+  }
+  try {
+    const res = await fetch(`${SUPABASE_FUNCTIONS_URL}/live-session`, {
+      method: 'POST',
+      headers: buildFunctionHeaders(true),
+      body: JSON.stringify({
+        action: 'create',
+        model,
+        lang,
+        consentGranted: Boolean(consentGranted),
+        thinkingLevel,
+      }),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok || !data?.ok || !data?.interactionId || !data?.authToken) {
+      return {
+        ok: false,
+        httpStatus: res.status,
+        reason: data?.error || `http_${res.status}`,
+        retryAfterSec: data?.retryAfterSec || null,
+        upstreamStatus: data?.upstreamStatus || null,
+      };
+    }
+    return {
+      ok: true,
+      interactionId: data.interactionId,
+      authToken: data.authToken,
+      expiresAt: data.expiresAt || null,
+      model: data.model || model,
+    };
+  } catch {
+    return { ok: false, reason: 'network_error', httpStatus: null };
+  }
+}
+
+export async function revokeLiveSessionRemote(
+  { interactionId, authToken } = {},
+  { keepalive = false } = {}
+) {
+  if (!isSupabaseConfigured || !SUPABASE_FUNCTIONS_URL || !interactionId || !authToken) {
+    return { ok: false, reason: 'invalid_request' };
+  }
+  try {
+    const res = await fetch(`${SUPABASE_FUNCTIONS_URL}/live-session`, {
+      method: 'POST',
+      headers: buildFunctionHeaders(true),
+      keepalive: Boolean(keepalive),
+      body: JSON.stringify({
+        action: 'revoke',
+        interactionId,
+        authToken,
+      }),
+    });
+    return { ok: res.ok, httpStatus: res.status };
+  } catch {
+    return { ok: false, reason: 'network_error' };
+  }
+}
+
 export async function getSignedMediaUrl(storagePath) {
   if (!isSupabaseConfigured || !supabase || !storagePath) return null;
   try {

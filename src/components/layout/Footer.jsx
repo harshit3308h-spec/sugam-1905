@@ -181,6 +181,15 @@ export default function Footer() {
               <li>
                 <button
                   type="button"
+                  onClick={() => navigateTo('live')}
+                  className="hover:text-ukSaffronLight transition-colors text-left font-bold text-emerald-300"
+                >
+                  {t.footer.liveAgentLink}
+                </button>
+              </li>
+              <li>
+                <button
+                  type="button"
                   onClick={() => navigateTo('care')}
                   className="inline-flex items-center gap-1.5 hover:text-ukSaffronLight transition-colors text-left"
                 >

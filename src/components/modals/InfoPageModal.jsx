@@ -95,6 +95,9 @@ export default function InfoPageModal({ page, onClose }) {
                 </li>
               ))}
             </ul>
+            <p className="p-3 rounded-xl bg-sky-50 border border-sky-300 text-xs text-sky-950">
+              {t.liveAgent.privacyModalNote}
+            </p>
             <div className="rounded-xl bg-rose-50 border border-rose-300 p-4 space-y-2.5">
               <p className="font-extrabold text-rose-950 text-xs uppercase tracking-wider">
                 {t.infoModal.clearDataTitle}

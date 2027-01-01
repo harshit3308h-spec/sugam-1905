@@ -17,6 +17,7 @@ import {
   Mic,
   Share2,
   Volume2,
+  AudioLines,
 } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import { SERVICES, getLocalizedService } from '../../data/services';
@@ -356,6 +357,14 @@ export default function Hero() {
                   <span>{t.hero.voiceShareBtn}</span>
                 </button>
               </div>
+              <button
+                type="button"
+                onClick={() => navigateTo('live')}
+                className="w-full inline-flex items-center justify-center gap-2 px-3 py-2.5 rounded-xl bg-ukEmerald hover:bg-emerald-800 text-white text-xs font-extrabold shadow-sm"
+              >
+                <AudioLines className="w-4 h-4 shrink-0" aria-hidden="true" />
+                <span>{t.hero.liveAgentBtn}</span>
+              </button>
             </div>
           </div>
         </div>

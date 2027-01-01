@@ -18,6 +18,7 @@ describe('shareLink & routing helpers', () => {
     expect(parseHashRoute('#voice?lang=gar')).toEqual({ page: 'voice', lang: 'gar', certId: null });
     expect(parseHashRoute('#voice')).toEqual({ page: 'voice', lang: null, certId: null });
     expect(parseHashRoute('#care')).toEqual({ page: 'care', lang: null, certId: null });
+    expect(parseHashRoute('#live')).toEqual({ page: 'live', lang: null, certId: null });
     expect(parseHashRoute('#cert?id=uk-cert-2026-7741')).toEqual({
       page: 'home',
       lang: null,

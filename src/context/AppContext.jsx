@@ -666,8 +666,17 @@ export function AppProvider({ children }) {
       return;
     }
 
+    if (page === 'live') {
+      if (window.location.hash !== '#live') {
+        window.location.hash = 'live';
+      }
+      setActivePage('live');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      return;
+    }
+
     if (
-      ['#portals', '#care'].includes(window.location.hash) ||
+      ['#portals', '#care', '#live'].includes(window.location.hash) ||
       window.location.hash.startsWith('#voice') ||
       window.location.hash.startsWith('#cert')
     ) {

@@ -27,6 +27,7 @@ export function parseHashRoute(rawHash = '') {
   if (route === 'portals') return { page: 'portals', lang, certId: null };
   if (route === 'voice') return { page: 'voice', lang, certId: null };
   if (route === 'care') return { page: 'care', lang, certId: null };
+  if (route === 'live') return { page: 'live', lang, certId: null };
   if (route === 'cert') {
     const rawCertId = params.get('id');
     const certId = rawCertId ? rawCertId.trim().toUpperCase() : null;

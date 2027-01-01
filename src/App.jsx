@@ -16,6 +16,7 @@ import OfflineBanner from './components/common/OfflineBanner';
 const ServicesSection = lazy(() => import('./components/services/ServicesSection'));
 const VoiceComplaintPage = lazy(() => import('./components/voice/VoiceComplaintPage'));
 const VoiceQueuePage = lazy(() => import('./components/care/VoiceQueuePage'));
+const LiveAssistantPage = lazy(() => import('./components/live/LiveAssistantPage'));
 const ModalContainer = lazy(() => import('./components/modals/ModalContainer'));
 
 function PageFallback({ label = 'Loading…' }) {
@@ -65,6 +66,10 @@ export default function App() {
         ) : activePage === 'care' ? (
           <Suspense fallback={<PageFallback label="Loading Callback Queue…" />}>
             <VoiceQueuePage />
+          </Suspense>
+        ) : activePage === 'live' ? (
+          <Suspense fallback={<PageFallback label="Loading Live AI Assistant…" />}>
+            <LiveAssistantPage />
           </Suspense>
         ) : (
           <>

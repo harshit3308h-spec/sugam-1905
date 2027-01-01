@@ -13,6 +13,7 @@ import {
   Mic,
   Headphones,
   Lock,
+  AudioLines,
 } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import UttarakhandEmblem from '../common/UttarakhandEmblem';
@@ -44,6 +45,8 @@ export default function Header() {
     activeAction = 'careQueue';
   } else if (activePage === 'voice') {
     activeAction = 'voiceComplaint';
+  } else if (activePage === 'live') {
+    activeAction = 'liveAgent';
   } else if (grievanceTab === 'track') {
     activeAction = 'myComplaints';
   }
@@ -55,6 +58,7 @@ export default function Header() {
   const actionItems = [
     { id: 'register', label: t.actionStrip.register, Icon: FilePlus2 },
     { id: 'voiceComplaint', label: t.actionStrip.voiceComplaint, Icon: Mic },
+    { id: 'liveAgent', label: t.actionStrip.liveAgent, Icon: AudioLines },
     { id: 'myComplaints', label: t.actionStrip.myComplaints, Icon: ClipboardList },
     {
       id: 'careQueue',
@@ -95,6 +99,8 @@ export default function Header() {
       navigateTo('portals', { pillar: 'all' });
     } else if (action === 'voiceComplaint') {
       navigateTo('voice', { lang });
+    } else if (action === 'liveAgent') {
+      navigateTo('live');
     } else if (action === 'careQueue') {
       navigateTo('care');
     }
@@ -254,7 +260,7 @@ export default function Header() {
       <div className="bg-ukNavy text-white border-t-2 border-ukSaffronLight">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div
-            className="flex flex-wrap lg:flex-nowrap items-center justify-between gap-1 py-1.5 text-[11px] xl:text-xs font-bold"
+            className="flex flex-wrap xl:flex-nowrap items-center justify-center xl:justify-between gap-1 py-1.5 text-[11px] xl:text-xs font-bold"
             onPointerLeave={(e) => {
               if (e.pointerType !== 'touch') setHoveredAction(null);
               setPressedAction(null);
@@ -282,7 +288,9 @@ export default function Header() {
                   onPointerCancel={() => setPressedAction((prev) => (prev === id ? null : prev))}
                   aria-current={
                     isActive
-                      ? ((id === 'allServices' && activePage === 'portals') || (id === 'careQueue' && activePage === 'care')
+                      ? ((id === 'allServices' && activePage === 'portals') ||
+                          (id === 'careQueue' && activePage === 'care') ||
+                          (id === 'liveAgent' && activePage === 'live')
                           ? 'page'
                           : 'true')
                       : undefined
