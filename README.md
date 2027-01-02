@@ -6,7 +6,7 @@ A **GIGW 3.0 aligned, WCAG 2.1 AA–oriented citizen portal prototype** unifying
 
 ## Backend Setup (Supabase — Mumbai `ap-south-1`)
 1. Copy `.env.example` to `.env.local` (never commit `.env.local`) and fill in `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY` (publishable key `sb_publishable_...` only — never a `service_role` key).
-2. Schema, hardening migration & bucket SQL live in [20270101000000_init_sugam_1905.sql](./supabase/migrations/20270101000000_init_sugam_1905.sql) and [20270101010000_harden_sugam_1905.sql](./supabase/migrations/20270101010000_harden_sugam_1905.sql). Anonymous writes go through the rate-limited, magic-byte-validated Edge Functions [submit-complaint/index.ts](./supabase/functions/submit-complaint/index.ts) and [track-complaint/index.ts](./supabase/functions/track-complaint/index.ts) (sharing [_shared/security.ts](./supabase/functions/_shared/security.ts)).
+2. Schema, hardening migrations & bucket SQL live in [20270101000000_init_sugam_1905.sql](./supabase/migrations/20270101000000_init_sugam_1905.sql), [20270101010000_harden_sugam_1905.sql](./supabase/migrations/20270101010000_harden_sugam_1905.sql), and [20270101020000_security_hardening_v2.sql](./supabase/migrations/20270101020000_security_hardening_v2.sql). Anonymous writes go through the rate-limited, magic-byte-validated Edge Functions [submit-complaint/index.ts](./supabase/functions/submit-complaint/index.ts) and [track-complaint/index.ts](./supabase/functions/track-complaint/index.ts), and live AI ephemeral token minting goes through [live-session/index.ts](./supabase/functions/live-session/index.ts) (all sharing [_shared/security.ts](./supabase/functions/_shared/security.ts)).
 3. **Create an Officer account:** In Supabase Dashboard → **Authentication → Users → Add user**, create an email + password user, then run in **SQL Editor** (replacing `<USER_UUID>`):
    ```sql
    insert into public.officer_profiles (user_id, display_name, officer_code, department_scope, district_scope, role)
@@ -24,10 +24,10 @@ A **GIGW 3.0 aligned, WCAG 2.1 AA–oriented citizen portal prototype** unifying
 - **Zero-Typing Voice Complaint Mode (`#voice?lang=XX`):**
   - Bare `#voice` defaults to Hindi (`hi`); shareable links preserve language (`#voice?lang=gar`, etc.) via **scannable QR codes** (`qrcode`) and WhatsApp share sheets.
   - Tactile 0–9 dial pad, 9 custom department illustrations, **Tap Start/Stop** (default, safe against first-click mic permission cancel) + **Hold to Speak** modes, 60s timer, live waveform, browser TTS read-aloud (`voiceschanged`-safe), compressed site photos (`1024px`, JPEG `0.78`), optional GPS pin, 3-icon urgency picker, explicit unchecked DPDP consent with read-aloud, and shared-phone number clearing on submit.
-- **Live AI Citizen Agent (`#live` — Gemini Live Duplex 1 Beta):**
-  - Full-duplex real-time voice assistance (natural barge-in & overlapping **3-row Rolling Captions**) powered by **`gemini-live-duplex-1`** (optimized for English) with an optional **`gemini-live-1`** selector (70+ languages including Hindi).
-  - Streams directly over **WebRTC** (`@google/genai` `InteractionWebRTCTransport`, lazy-loaded only on `#live`) using short-lived, interaction-scoped ephemeral tokens (`auth_tokens/...`) minted by the rate-limited Supabase Edge Function [live-session/index.ts](./supabase/functions/live-session/index.ts) (`store: false`, `v1beta`). Requires explicit unchecked DPDP consent per session (*not always-on*), keeps 1 FPS camera vision strictly opt-in (stops/removes tracks on off), and exposes safe client tools (`search_portals`, `get_service_checklist`, privacy-gated `track_complaint`, draft-only `prepare_grievance_draft`).
-  - **Server-side secret setup:** Set `GEMINI_API_KEY` as a Supabase Edge Function secret (never in `VITE_*` or frontend code) and deploy `live-session`. Free tier allows 1 concurrent active session / 5 RPD on `gemini-live-duplex-1`.
+- **Live AI Citizen Agent (`#live` — Gemini Live 1 Default, Duplex 1 Optional):**
+  - Real-time voice assistance (natural barge-in & **3-row Rolling Captions**) defaulting to **`gemini-live-1`** (70+ languages, stable, Free Tier: `5` concurrent / `20` RPD) with a server-side **Unified Garhwali / Kumaoni / Jaunsari → Hindi dialect glossary** and few-shot intake examples. Also offers **`gemini-live-duplex-1`** as an optional English full-duplex beta toggle (Free Tier: `1` concurrent / `5` RPD).
+  - Streams directly over **WebRTC** (`@google/genai` `InteractionWebRTCTransport`, lazy-loaded only on `#live`) using short-lived, interaction-scoped ephemeral tokens (`auth_tokens/...`) minted by the rate-limited Supabase Edge Function [live-session/index.ts](./supabase/functions/live-session/index.ts) (`store: false`, `v1beta`, model-aware per-IP limits). Requires explicit unchecked DPDP consent per session (*not always-on*), keeps 1 FPS camera vision strictly opt-in (stops/removes tracks on off), and exposes safe client tools (`search_portals`, `get_service_checklist`, privacy-gated `track_complaint`, draft-only `prepare_grievance_draft`).
+  - **Server-side secret setup:** Set `GEMINI_API_KEY` as a Supabase Edge Function secret (never in `VITE_*` or frontend code) and deploy `live-session`.
 - **3-Step Grievance Filing & Privacy-Gated Tracker:**
   - District → Block/Tehsil cascading dropdown (13 districts, complete 6 Uttarkashi blocks), optional 6-digit PIN code, valid Indian mobile check (`6–9`), real validated image compression & IndexedDB storage (<= 5 MB; PDF metadata validation), `sessionStorage` draft persistence, explicit unchecked DPDP consent, CSPRNG ticket IDs, SLA due dates, escalation levels (`L1–L4`), and localized `statusHistory`.
   - Tracker shows **only sample demo chips** publicly, masks phone numbers (`+91 ••••• •3210`), and requires **Ticket ID + last 4 digits of mobile** for non-demo tickets. Includes spoken status readout and **Not Satisfied? Re-open & Escalate** flow (also prompted on 1–2★ survey ratings).
@@ -55,6 +55,7 @@ npm run preview   # Preview built ./dist locally
 3. **Privacy-Gated Tracker:** Switch to **Track Application** — confirm the new ticket is *not* exposed as a public chip, search its ID without last-4 digits to show the **Privacy Verification Gate**, then unlock with the last 4 digits.
 4. **Officer Queue & Analytics (`#care`):** Show the **Officer Sign-In Required** gate, sign in with your provisioned Supabase Officer account (or `1905-DEMO` in offline/local mode), listen to the recorded voice clip, filter/export CSV, and open the **Analytics & Citizen Ratings** tab.
 5. **Certificate & WhatsApp QR:** Open `UK-CERT-2026-7741` → **Print / Save as PDF** (scannable `#cert?id=...` QR); scan the Hero **WhatsApp 1905 QR** on a phone camera (stop at the official menu — do not file fake tickets!).
+6. **Live AI Voice Agent (`#live`):** Open **Try Live AI Voice Agent** (defaults to `gemini-live-1` with Garhwali/Kumaoni/Jaunsari dialect glossary), switch UI to **गढ़वाली (Garhwali)**, tick DPDP consent, click **Start Live Call**, and speak a regional sentence (e.g. `"हमरु गौ मा भौत दिन बिटि पांणी नि आणु च।"`).
 
 ## Official Branding & Legal Disclaimers
 - The circular header emblem (`src/components/common/UttarakhandEmblem.jsx`) is a **custom Himalayan crest SVG**, *not* the protected State Emblem of India under the **Emblems and Names Act, 1950**.
@@ -63,18 +64,21 @@ npm run preview   # Preview built ./dist locally
 
 ## Project Structure
 - `src/data/` — `services.js`, `complaints.js`, `certificates.js`, `uttarakhandLocations.js`, `voiceDepartments.js`, `translations.js`, `voiceTranslations.js`.
-- `src/context/AppContext.jsx` — Shared state, hash routing (`#home`, `#portals`, `#voice?lang=XX`, `#care`, `#cert?id=...`), `localStorage`/`sessionStorage`, SLA/history updates, reopen & erase actions.
+- `src/context/AppContext.jsx` — Shared state, hash routing (`#home`, `#portals`, `#voice?lang=XX`, `#live`, `#care`, `#cert?id=...`), `localStorage`/`sessionStorage`, SLA/history updates, reopen & erase actions.
 - `src/hooks/useDialogA11y.js` — Reusable modal focus trap, `Escape`, focus restore, and scroll lock hook.
-- `src/utils/` — `shareLink.js` (routing, CSPRNG ticket IDs, phone masking, CSV escape), `speech.js` (`voiceschanged`-safe TTS), `voiceStorage.js` (IndexedDB audio/photo + clear), `imageCompress.js`, `demoAudio.js`.
-- `src/components/common/` — `UttarakhandEmblem`, `WhatsAppQR`, `ErrorBoundary`, `OfflineBanner`.
+- `src/services/` — `supabaseClient.js` (publishable-key client) and `apiAdapter.js` (Edge Function & officer RLS calls including `live-session`).
+- `src/utils/` — `shareLink.js` (routing, CSPRNG ticket IDs, phone masking, CSV escape), `speech.js` (`voiceschanged`-safe TTS), `voiceStorage.js` (IndexedDB audio/photo + clear), `imageCompress.js`, `demoAudio.js`, `liveAgentTools.js`.
+- `src/components/common/` — `UttarakhandEmblem`, `WhatsAppQR`, `ErrorBoundary`, `OfflineBanner`, `PdfAttachmentLink`.
 - `src/components/layout/` — `AccessibilityBar`, `Header`, `Footer`.
 - `src/components/hero/` — `Hero` banner, live search, quick actions, CM card, WhatsApp QR card.
 - `src/components/services/` — `ServicesSection` (15 portals).
 - `src/components/grievance/` — `GrievanceSection`, `RegisterComplaintForm`, `TrackComplaintPanel`.
 - `src/components/voice/` — `VoiceComplaintPage`, `PhoneStep`, `DepartmentStep`, `VoiceRecordStep`, `VoiceMicStage`, `VoiceExtrasPanel`, `VoiceMicFallback`, `VoiceConfirmation`, `VoiceAudioPlayer`, `VoicePhotoViewer`.
+- `src/components/live/` — `LiveAssistantPage`, `RollingCaptions`, `useLiveDuplexSession` (WebRTC Live Interactions hook).
 - `src/components/care/` — `VoiceQueuePage`, `AnalyticsDashboard`.
 - `src/components/modals/` — `ModalContainer` + 8 modal views.
-- `src/test/` — Vitest setup, routing/CSV/SLA tests, translation parity test, and DPDP/privacy/RBAC component tests.
+- `src/test/` — Vitest setup, `shareLink.test.js`, `translations.test.js`, `privacyAndForms.test.jsx`, `backendAdapter.test.jsx`, and `liveAgent.test.jsx`.
+- `supabase/` — `config.toml`, 3 SQL migrations (`init`, `harden`, `security_hardening_v2`), and 3 Edge Functions (`submit-complaint`, `track-complaint`, `live-session`, sharing `_shared/security.ts`).
 - `public/` — `manifest.webmanifest`, `sw.js`, `icon.svg`.
 - `docs/ARCHITECTURE_AND_PILOT.md` — Production NIC Cloud (MeghRaj) architecture, DPDP/UIDAI compliance, Uttarkashi pilot KPIs, rough 13-district cost estimate, and Stage 2 AI/OCR/BHASHINI roadmap.
 - `docs/AUDIT.md` — Archived historical audit (2026-11-22 initial 20-file version).

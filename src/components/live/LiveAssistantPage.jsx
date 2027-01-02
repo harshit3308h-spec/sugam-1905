@@ -1,4 +1,4 @@
-// Dedicated lazy-loaded `#live` route hosting Google Gemini Live Duplex 1 (with optional Gemini Live 1).
+// Dedicated lazy-loaded `#live` route hosting Google Gemini Live 1 (default) with optional Gemini Live Duplex 1.
 // Enforces explicit unchecked DPDP consent, displays "Not Always-On" warning, keeps camera strictly opt-in,
 // renders a 3-row Rolling Captions panel, and provides graceful fallbacks to Call 1905 / #voice / #portals.
 
@@ -30,7 +30,7 @@ export default function LiveAssistantPage() {
   const { t, lang, complaints, navigateTo, setGrievanceTab } = useApp();
   const la = t.liveAgent;
 
-  const [selectedModel, setSelectedModel] = useState('gemini-live-duplex-1');
+  const [selectedModel, setSelectedModel] = useState('gemini-live-1');
   const [consentChecked, setConsentChecked] = useState(false);
   const [isOnline, setIsOnline] = useState(() =>
     typeof navigator === 'undefined' ? true : navigator.onLine !== false
@@ -203,8 +203,8 @@ export default function LiveAssistantPage() {
               onChange={(e) => setSelectedModel(e.target.value)}
               className="w-full px-3 py-2 rounded-xl border border-ukBorder bg-white text-sm font-semibold text-ukNavy disabled:opacity-60"
             >
-              <option value="gemini-live-duplex-1">{la.modelDuplexOption}</option>
               <option value="gemini-live-1">{la.modelLive1Option}</option>
+              <option value="gemini-live-duplex-1">{la.modelDuplexOption}</option>
             </select>
           </div>
 

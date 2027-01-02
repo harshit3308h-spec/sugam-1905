@@ -2,7 +2,7 @@
 // Caches the shell on install and caches visited same-origin JS/CSS/JPG assets for flaky 2G/3G hill networks.
 // Note: server-side background sync of submitted complaints belongs to the Stage 2 backend integration.
 
-const CACHE_NAME = 'sugam-1905-shell-v2';
+const CACHE_NAME = 'sugam-1905-shell-v3';
 const SHELL_URLS = ['./', './index.html', './manifest.webmanifest', './icon.svg'];
 
 self.addEventListener('install', (event) => {

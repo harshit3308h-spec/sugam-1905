@@ -257,7 +257,7 @@ describe('apiAdapter (hardened Supabase integration)', () => {
     globalThis.fetch = vi.fn(async (url, opts) => {
       const payload = JSON.parse(opts.body);
       calls.push({ url, payload, keepalive: Boolean(opts.keepalive) });
-      if (payload.action === 'create' && payload.model === 'gemini-live-1') {
+      if (payload.action === 'create' && payload.model === 'gemini-live-duplex-1') {
         return { ok: false, status: 429, json: async () => ({ error: 'rate_limited', retryAfterSec: 90 }) };
       }
       if (payload.action === 'create') {
@@ -269,7 +269,7 @@ describe('apiAdapter (hardened Supabase integration)', () => {
             interactionId: 'inter_123456',
             authToken: 'auth_tokens/abcdef123456',
             expiresAt: '2027-01-01T14:00:00Z',
-            model: 'gemini-live-duplex-1',
+            model: payload.model,
           }),
         };
       }
@@ -277,20 +277,21 @@ describe('apiAdapter (hardened Supabase integration)', () => {
     });
 
     const created = await createLiveSessionRemote({
-      model: 'gemini-live-duplex-1',
-      lang: 'en',
+      lang: 'hi',
       consentGranted: true,
       thinkingLevel: 'medium',
     });
     expect(created.ok).toBe(true);
+    expect(created.model).toBe('gemini-live-1');
     expect(created.interactionId).toBe('inter_123456');
     expect(created.authToken).toBe('auth_tokens/abcdef123456');
     expect(calls[0].url).toBe('https://test.supabase.co/functions/v1/live-session');
+    expect(calls[0].payload.model).toBe('gemini-live-1');
     expect(calls[0].payload.consentGranted).toBe(true);
 
     const limited = await createLiveSessionRemote({
-      model: 'gemini-live-1',
-      lang: 'hi',
+      model: 'gemini-live-duplex-1',
+      lang: 'en',
       consentGranted: true,
     });
     expect(limited.ok).toBe(false);

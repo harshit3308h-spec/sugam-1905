@@ -1,4 +1,4 @@
-// Privacy-safe, bounded client-side tool executor for Gemini Live Duplex 1 / Gemini Live 1 sessions.
+// Privacy-safe, bounded client-side tool executor for Gemini Live 1 / Gemini Live Duplex 1 sessions.
 // Keeps tools fast (< 12s), grounded on local portal data, privacy-gated on complaint lookup,
 // and strictly draft-only for grievance filing (never auto-submits without DPDP consent).
 

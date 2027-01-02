@@ -1,4 +1,4 @@
-// React hook managing Google Gemini Live Duplex 1 (and Gemini Live 1) WebRTC sessions
+// React hook managing Google Gemini Live 1 (default) and Gemini Live Duplex 1 (optional) WebRTC sessions
 // via the Live Interactions API (v1beta) with interaction-scoped ephemeral auth tokens.
 //
 // Protocol rules enforced:
@@ -532,7 +532,7 @@ export function useLiveDuplexSession({
   );
 
   const startSession = useCallback(
-    async ({ model = 'gemini-live-duplex-1', lang = 'en', consentGranted = false } = {}) => {
+    async ({ model = 'gemini-live-1', lang = 'en', consentGranted = false } = {}) => {
       if (!consentGranted) {
         setErrorCode('consent');
         setStatus('error');

@@ -243,7 +243,7 @@ export async function reopenComplaintRemote(ticketId, last4 = '', reason = '') {
 }
 
 export async function createLiveSessionRemote({
-  model = 'gemini-live-duplex-1',
+  model = 'gemini-live-1',
   lang = 'en',
   consentGranted = false,
   thinkingLevel = 'medium',

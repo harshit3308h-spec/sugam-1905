@@ -12,7 +12,7 @@ import {
 import { executeLiveTool } from '../utils/liveAgentTools';
 import { TRANSLATIONS } from '../data/translations';
 
-describe('Live AI Agent (Gemini Live Duplex 1)', () => {
+describe('Live AI Agent (Gemini Live 1 default / Duplex 1 optional)', () => {
   beforeEach(() => {
     localStorage.clear();
     sessionStorage.clear();
@@ -185,7 +185,7 @@ describe('Live AI Agent (Gemini Live Duplex 1)', () => {
     expect(removeSpy).toHaveBeenCalledWith(track);
   });
 
-  it('shows model selector defaulting to gemini-live-duplex-1 and renders Hindi English-optimization banner', () => {
+  it('defaults to gemini-live-1 (listed first) and shows English-optimization banner only when Duplex 1 is picked in Hindi', () => {
     window.location.hash = '#voice?lang=hi';
     render(
       <AppProvider>
@@ -195,9 +195,13 @@ describe('Live AI Agent (Gemini Live Duplex 1)', () => {
     window.location.hash = '';
 
     const select = screen.getByRole('combobox');
-    expect(select.value).toBe('gemini-live-duplex-1');
-    expect(screen.getByRole('option', { name: /Gemini Live Duplex 1/i })).toBeInTheDocument();
-    expect(screen.getByRole('option', { name: /Gemini Live 1/i })).toBeInTheDocument();
+    expect(select.value).toBe('gemini-live-1');
+    const options = screen.getAllByRole('option');
+    expect(options[0].value).toBe('gemini-live-1');
+    expect(options[1].value).toBe('gemini-live-duplex-1');
+    expect(screen.queryByText(/मुख्यतः अंग्रेज़ी के लिए अनुकूलित है/i)).not.toBeInTheDocument();
+
+    fireEvent.change(select, { target: { value: 'gemini-live-duplex-1' } });
     expect(screen.getByText(/मुख्यतः अंग्रेज़ी के लिए अनुकूलित है/i)).toBeInTheDocument();
   });
 

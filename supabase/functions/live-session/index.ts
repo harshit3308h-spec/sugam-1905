@@ -154,7 +154,7 @@ Caller: "मेरा नौं रमेश आ, हामरे गौं म�
 Assistant: "नमस्ते रमेश जी, बिजली न आने की शिकायत लिख ली है। आपके गाँव या खत का नाम क्या है?"`;
 
 function buildSystemInstruction(model: string, lang: string): string {
-  const useHindiDialectMode = lang !== "en" || model === "gemini-live-1";
+  const useHindiDialectMode = lang !== "en";
 
   const personaAndRules = useHindiDialectMode
     ? [
@@ -178,8 +178,12 @@ function buildSystemInstruction(model: string, lang: string): string {
     : [
         "You are the SUGAM 1905 Live Citizen Assistant for Uttarakhand's unified CM Helpline 1905 and Apuni Sarkar citizen portal.",
         "Respond clearly in concise, warm English (1-2 short sentences max per turn). Ask only ONE question at a time.",
-        "If a caller speaks Garhwali, Kumaoni, Jaunsari, or Hindi, understand them using the glossary below and reply gently in simple spoken Hindi (or concise English if they prefer).",
+        "If a caller speaks Garhwali, Kumaoni, Jaunsari, or Hindi, understand them using the glossary below and reply naturally in simple, warm spoken Hindi (1-2 short sentences, plain speech only, no bullets/symbols).",
+        model === "gemini-live-duplex-1"
+          ? "Note: You are running on Gemini Live Duplex 1 (optimized for English). If the caller continues speaking Hindi or hill dialects, keep helping briefly and mention they can switch to Gemini Live 1 for best multilingual support."
+          : "You are running on Gemini Live 1 with full multilingual support (70+ languages including Hindi).",
         UNIFIED_DIALECT_GLOSSARY,
+        DIALECT_FEW_SHOT_EXAMPLES,
       ];
 
   return [
@@ -303,7 +307,7 @@ Deno.serve(async (req: Request) => {
     return jsonResponse({ error: "consent_required" }, 400, origin);
   }
 
-  const requestedModel = sanitizeText(payload.model ?? "gemini-live-duplex-1", 40);
+  const requestedModel = sanitizeText(payload.model ?? "gemini-live-1", 40);
   const model = ALLOWED_MODELS.has(requestedModel) ? requestedModel : "";
   if (!model) {
     return jsonResponse({ error: "invalid_model" }, 400, origin);
@@ -315,7 +319,10 @@ Deno.serve(async (req: Request) => {
   const requestedLang = sanitizeText(payload.lang ?? "en", 8).toLowerCase();
   const lang = ALLOWED_LANGS.has(requestedLang) ? requestedLang : "en";
 
-  const rl = await checkRateLimit(supabaseAdmin, `live-create:${ipHash}`, 5, 3600);
+  // Model-aware per-IP hourly caps matching Free Tier quotas (Live 1: 20 RPD / 5 concurrent; Duplex 1: 5 RPD / 1 concurrent).
+  const rlKey = model === "gemini-live-1" ? `live-create:live1:${ipHash}` : `live-create:duplex1:${ipHash}`;
+  const rlMax = model === "gemini-live-1" ? 12 : 5;
+  const rl = await checkRateLimit(supabaseAdmin, rlKey, rlMax, 3600);
   if (!rl.allowed) {
     return jsonResponse(
       { error: "rate_limited", retryAfterSec: rl.retryAfterSec },
